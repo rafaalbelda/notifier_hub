@@ -45,7 +45,7 @@ This document tracks feature requests, suggestions, and architectural improvemen
     - The Alexa channel currently has extra behavior tied specifically to `media_player.*` entities, such as temporary volume changes and volume restoration. Before switching or expanding to entity-based notify targets, review the best compatibility path to ensure volume adjustment/restoration or associated media player lookup can still function smoothly or degrade gracefully.
 
 ## 7. Integration with Home Assistant Marketplace / HACS Default Store
-- [ ] **Home Assistant Marketplace / HACS Inclusion**:
+- [x] **Home Assistant Marketplace / HACS Inclusion**:
   - **Prerequisites & Preparation**:
     - [x] Create a GitHub Release using semantic versioning (e.g. `1.0.4` or `v1.0.4`) matching the version in `manifest.json`.
     - [x] Add GitHub repository topics (`home-assistant`, `hacs`, `custom-component`, `alexa`, `tts`, `notifications`).
@@ -68,7 +68,7 @@ This document tracks feature requests, suggestions, and architectural improvemen
       - [x] **README Update**:
         - Highlight installing directly via HACS search once accepted as a default repository before the custom repository instructions.
     - [x] Create and release new version tag (`v1.0.5`), update PR, and re-request review.
-    - [ ] Await HACS maintainer approval and merge.
+    - [x] Await HACS maintainer approval and merge. (Approved & merged in PR [#14032](https://github.com/hacs/default/pull/14032))
 
 ## 8. Bug Fix: Telegram Markdown Entity Parsing / Reserved Character Escaping
 - [x] **Escape Reserved MarkdownV2 Characters in Telegram Notifications (Lifecycle & Generic)**:

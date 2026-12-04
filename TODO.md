@@ -5,7 +5,7 @@ This document tracks feature requests, suggestions, and architectural improvemen
 ---
 
 ## 1. Text vs. Voice Separation & Formatting
-- [ ] **Automated Voice-Specific Stripping & Formatting**:
+- [x] **Automated Voice-Specific Stripping & Formatting**:
   - Automatically strip markdown, URLs, emojis, symbols, and formatting/prefixes (e.g., timestamps or technical tags) when dispatching messages to TTS/voice engines (Alexa / Google / Phone).
   - Retain rich markers and formatting for written text notifications (mobile app, Telegram, Pushover, Discord, etc.).
   - Allow per-channel or template-based text transformation so users can send a single payload without manually maintaining distinct versions or regex substitutions.

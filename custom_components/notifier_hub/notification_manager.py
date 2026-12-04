@@ -74,6 +74,44 @@ class NotificationManager:
                 return candidate
         return None
 
+    def _build_mobile_payload(
+        self,
+        data: dict[str, Any],
+        message: str,
+        title: str,
+        prepared_message: str,
+        mobile: Any,
+        actions: Any,
+        image: str,
+    ) -> tuple[str, str, dict[str, Any]]:
+        prepared_title = f"[{self.hub.config.get('personal_assistant', 'Assistant')} - {datetime.now().strftime('%H:%M:%S')}] {title}"
+        payload = dict(mobile) if isinstance(mobile, dict) else {}
+        if actions:
+            payload.setdefault("actions", actions)
+        if h.check_bool(payload.pop("tts", False)):
+            has_tts_override = "tts_text" in payload or "voice_clean" in payload
+            override_dict = (
+                {
+                    **({"message_tts": payload["tts_text"]} if "tts_text" in payload else {}),
+                    **({"voice_clean": payload.pop("voice_clean")} if "voice_clean" in payload else {}),
+                }
+                if has_tts_override
+                else None
+            )
+            raw_tts = h.resolve_voice_message(
+                override_dict,
+                {**data, "message": f"{title} {message}".strip()},
+                language=str(self.hub.config.get("default_language", "es-ES")),
+                preserve_ssml=False,
+                voice_clean=h.check_bool(self.hub.config.get("voice_clean", True)),
+                custom_substitutions=self.hub.config.get("voice_substitutions"),
+            )
+            payload["tts_text"] = raw_tts
+            prepared_message = "TTS"
+        if image:
+            payload["image"] = image.replace("config/www", "local")
+        return prepared_message, prepared_title, payload
+
     async def send_persistent(self, data: dict[str, Any]) -> None:
         timestamp = datetime.now().strftime("%H:%M:%S")
         message = h.replace_regular(data.get("message", ""), SUB_WRAP if self.hub.config.get("wrap_text") else SUB_NOWRAP)
@@ -132,39 +170,37 @@ class NotificationManager:
             prepared_message, prepared_title = self._prepare_text(html, message, title)
 
             if notify_entity_id:
-                if link:
-                    prepared_message = f"{prepared_message} {link}".strip()
                 is_mobile_notify = self._is_mobile_notify_target(service, notify_entity_id)
+                if is_mobile_notify:
+                    prepared_message, prepared_title, payload = self._build_mobile_payload(
+                        data, message, title, prepared_message, mobile, actions, image
+                    )
+                if link and prepared_message != "TTS":
+                    prepared_message = f"{prepared_message} {link}".strip()
                 entity_data = {"message": prepared_message}
                 if prepared_title:
                     entity_data["title"] = prepared_title
-                if is_mobile_notify:
-                    payload = dict(mobile) if isinstance(mobile, dict) else {}
-                    if actions:
-                        payload.setdefault("actions", actions)
-                    if image:
-                        payload["image"] = image.replace("config/www", "local")
-                    if payload:
-                        mobile_service = self._mobile_app_service_for_entity(service, notify_entity_id)
-                        if mobile_service:
-                            await self.hass.services.async_call(
-                                "notify",
-                                mobile_service,
-                                {
-                                    "message": prepared_message,
-                                    "title": prepared_title,
-                                    "data": payload,
-                                },
-                                blocking=False,
-                            )
-                            continue
-                        self.hub.set_debug(
-                            "mobile notify data ignored",
+                if is_mobile_notify and payload:
+                    mobile_service = self._mobile_app_service_for_entity(service, notify_entity_id)
+                    if mobile_service:
+                        await self.hass.services.async_call(
+                            "notify",
+                            mobile_service,
                             {
-                                "notify_entity": notify_entity_id,
-                                "reason": "notify.send_message does not accept data and no notify.mobile_app_* service was found",
+                                "message": prepared_message,
+                                "title": prepared_title,
+                                "data": payload,
                             },
+                            blocking=False,
                         )
+                        continue
+                    self.hub.set_debug(
+                        "mobile notify data ignored",
+                        {
+                            "notify_entity": notify_entity_id,
+                            "reason": "notify.send_message does not accept data and no notify.mobile_app_* service was found",
+                        },
+                    )
                 await self.hass.services.async_call(
                     "notify",
                     "send_message",
@@ -240,21 +276,15 @@ class NotificationManager:
                     prepared_message = ""
 
             elif self._is_mobile_notify_target(service):
-                prepared_title = f"[{self.hub.config.get('personal_assistant', 'Assistant')} - {datetime.now().strftime('%H:%M:%S')}] {title}"
-                payload = dict(mobile) if isinstance(mobile, dict) else {}
-                if actions:
-                    payload.setdefault("actions", actions)
-                if payload.pop("tts", False):
-                    payload["tts_text"] = f"{title} {message}".strip()
-                    prepared_message = "TTS"
-                if image:
-                    payload["image"] = image.replace("config/www", "local")
+                prepared_message, prepared_title, payload = self._build_mobile_payload(
+                    data, message, title, prepared_message, mobile, actions, image
+                )
 
             else:
                 prepared_title = f"[{self.hub.config.get('personal_assistant', 'Assistant')} - {datetime.now().strftime('%H:%M:%S')}] {title}" if title else self.hub.config.get("personal_assistant", "Assistant")
                 prepared_message = message
 
-            if link:
+            if link and prepared_message != "TTS":
                 prepared_message = f"{prepared_message} {link}".strip()
 
             service_data: dict[str, Any] = {"message": prepared_message, "title": prepared_title}

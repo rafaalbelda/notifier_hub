@@ -1,6 +1,6 @@
 # Notifier Hub para Home Assistant
 
-[English](README.md) | [Espanol](README.es.md)
+[English](README.md) | [Espanol](README.es.md) | [Configuracion](CONFIG.es.md) | [Ejemplos](SAMPLES.es.md)
 
 Integracion personalizada de Home Assistant para centralizar y enrutar de forma inteligente notificaciones de texto, avisos persistentes, TTS de Alexa, TTS de Google/Cast, llamadas telefonicas, avisos de Home Assistant y controles de Auto Volume.
 
@@ -23,6 +23,8 @@ Es la conversion nativa de la aplicacion AppDaemon [`Centro Notifiche`](https://
 - [Eventos de Home Assistant](#eventos-de-home-assistant)
 - [Compatibilidad con AppDaemon](#compatibilidad-con-appdaemon)
 - [Notas de migracion](#notas-de-migracion)
+- [Referencia de configuracion](CONFIG.es.md)
+- [Ejemplos](SAMPLES.es.md)
 
 ## Funciones principales
 

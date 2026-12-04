@@ -13,6 +13,18 @@ send:
       selector:
         text:
           multiline: true
+    message_tts:
+      name: Mensaje de voz (opcional)
+      description: Texto alternativo opcional solo para canales de voz/TTS (Alexa, Google, teléfono). Si se omite, se limpia automáticamente `message`.
+      selector:
+        text:
+          multiline: true
+    voice_clean:
+      name: Limpiar texto para voz
+      description: Elimina Markdown, URLs, emojis y prefijos técnicos al enviar a canales de voz, manteniendo el texto enriquecido en texto escrito.
+      selector:
+        boolean:
+      default: true
     notify:
       name: Servicios notify
       description: Lista o cadena separada por comas. Usa true/on para los servicios por defecto.

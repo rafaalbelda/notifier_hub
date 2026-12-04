@@ -21,14 +21,6 @@ VOICE_NAMES = {
     "Lupe", "Miguel", "Conchita", "Enrique", "Lucia", "Mia",
 }
 SPEECHCON_IT = ("ciao", "bravo", "auguri", "buongiorno", "buonasera", "buonanotte", "wow", "evviva")
-SUB_VOICE = [
-    (r"[\U00010000-\U0010ffff]", r""),
-    (r"[\?\.\!,]+(?=[\?\.\!,])", r""),
-    (r"(\s+\.|\s+\.\s+|[\.])(?! )(?![^{<]*[}>])(?![^\d.]*\d)", r". "),
-    (r"&", r" and "),
-    (r"[\n\*]", r" "),
-    (r" +", r" "),
-]
 
 
 class AlexaManager:
@@ -138,7 +130,15 @@ class AlexaManager:
         if volume == 0.0 and not auto_volumes:
             self.hub.set_debug("Alexa volume muted", {})
             return
-        message = str(alexa.get("message_tts", alexa.get("message", base_data.get("message", ""))))
+        language = str(alexa.get("language", self.hub.config.get("default_language", "es-ES")))
+        message = h.resolve_voice_message(
+            alexa,
+            base_data,
+            language=language,
+            preserve_ssml=h.check_bool(alexa.get("ssml", False)),
+            voice_clean=h.check_bool(self.hub.config.get("voice_clean", True)),
+            custom_substitutions=self.hub.config.get("voice_substitutions"),
+        )
         media_player = self._resolve_players(alexa.get("media_player", self.hub.config.get("alexa_players", [])))
         if not media_player:
             self.hub.set_debug("Alexa media_player not found", {"alexa_error": "Configure alexa_players"})
@@ -203,7 +203,7 @@ class AlexaManager:
                     await self.hass.services.async_call("media_player", "volume_set", {"entity_id": players, "volume_level": volume}, blocking=False)
                     continue
                 await self._save_and_set_volume(players, volume, float(data["default_volume"]))
-                msg = h.replace_regular(data.get("message", ""), SUB_VOICE)
+                msg = str(data.get("message", ""))
                 msg = self._build_ssml(msg, data)
                 data_type = str(data.get("type", "tts")).lower().replace("dropin", "dropin_notification")
                 alexa_data = {"type": data_type, "method": data.get("method", "all")} if data_type == "announce" else {"type": "tts"}

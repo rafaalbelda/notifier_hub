@@ -38,16 +38,6 @@ GOOGLE_TRANSLATE_TLD_BY_LANGUAGE = {
     "es-us": "com",
 }
 
-SUB_VOICE = [
-    (r"[\U00010000-\U0010ffff]", r""),
-    (r"[\?\.\!,]+(?=[\?\.\!,])", r""),
-    (r"(\s+\.|\s+\.\s+|[\.])(?! )(?![^{]*})(?![^\d.]*\d)", r". "),
-    (r"<.*?>", r""),
-    (r"&", r" and "),
-    (r"[\n\*]", r" "),
-    (r" +", r" "),
-]
-
 
 def validate_tts_service(service_name: str) -> tuple[str, str]:
     """Validate and split a TTS service name, allowing only the 'tts' domain."""
@@ -125,7 +115,15 @@ class GoogleManager:
         if google_data is None:
             return
 
-        message = str(google_data.get("message", parent_data.get("message", "")))
+        language = str(google_data.get("language", self.hub.config.get(CONF_DEFAULT_LANGUAGE, "es-ES")))
+        message = h.resolve_voice_message(
+            google_data,
+            parent_data,
+            language=language,
+            preserve_ssml=False,
+            voice_clean=h.check_bool(self.hub.config.get("voice_clean", True)),
+            custom_substitutions=self.hub.config.get("voice_substitutions"),
+        )
         players = self._players(google_data.get("media_player", google_data.get("player", "")))
         notify_service = str(
             google_data.get(
@@ -177,11 +175,11 @@ class GoogleManager:
 
         await self.queue.put(
             {
-                "message": h.replace_regular(message, SUB_VOICE),
+                "message": message,
                 "players": players,
                 "volume": float(google_data.get("volume", self.hub.current_tts_volume())),
                 "wait_time": float(google_data.get("wait_time", self.hub.config.get(CONF_TTS_WAIT_TIME, 3.0))),
-                "language": str(google_data.get("language", self.hub.config.get(CONF_DEFAULT_LANGUAGE, "es-ES"))),
+                "language": language,
                 "tts_entity": str(google_data.get("tts_entity", google_data.get("engine_id", ""))),
                 "tts_service": tts_service,
             }

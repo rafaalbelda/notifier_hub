@@ -7,8 +7,6 @@ from homeassistant.core import HomeAssistant
 from . import helpers as h
 from .const import DEFAULT_HA_SIP_ADDON
 
-SUB_TTS = [(r"[\*\-\[\]_\(\)\{\~\|\}\s]+", r" ")]
-
 
 class PhoneManager:
     def __init__(self, hass: HomeAssistant, hub) -> None:
@@ -16,7 +14,18 @@ class PhoneManager:
         self.hub = hub
 
     async def send_voice_call(self, data: dict[str, Any]) -> None:
-        message = h.replace_regular(data.get("message", ""), SUB_TTS)
+        language = str(self.hub.config.get("default_language", "es-ES"))
+        phone_data = data.get("phone") if isinstance(data.get("phone"), dict) else None
+        message = h.resolve_voice_message(
+            phone_data,
+            data,
+            language=language,
+            preserve_ssml=False,
+            voice_clean=h.check_bool(self.hub.config.get("voice_clean", True)),
+            custom_substitutions=self.hub.config.get("voice_substitutions"),
+        )
+        if not message:
+            return
         called_number = str(data.get("called_number") or self.hub.config.get("called_number", ""))
         if not called_number:
             return

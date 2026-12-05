@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import math
+from collections.abc import AsyncIterator, Iterable
 from datetime import time as dt_time, timedelta
 from typing import Any
 from uuid import uuid4
@@ -290,6 +292,8 @@ class NotifierHub:
             STATE_DASHBOARD_MESSAGE: "",
         }
         self.entities: list[Any] = []
+        self._player_locks: dict[str, asyncio.Lock] = {}
+        self._active_speak_jobs: dict[str, dict[str, dict[str, Any]]] = {"alexa": {}, "google": {}}
         self.notification_manager = NotificationManager(hass, self)
         self.phone_manager = PhoneManager(hass, self)
         self.alexa_manager = AlexaManager(hass, self)
@@ -485,6 +489,7 @@ class NotifierHub:
             }.get(state, state)
         self.state["debug"] = state
         self.state["debug_attributes"] = attributes
+        h.log_debug(self, _LOGGER, "Debug state=%s attributes=%s", state, attributes)
         self._refresh_entities()
 
     def set_last_message(self, message: str) -> None:
@@ -510,6 +515,48 @@ class NotifierHub:
                 "phone": True,
             }
         )
+
+    @contextlib.asynccontextmanager
+    async def acquire_players(self, players: Iterable[str]) -> AsyncIterator[list[str]]:
+        """Acquire per-player locks in sorted order to prevent overlaps and deadlocks."""
+        unique_players = sorted({str(player).strip().lower() for player in players if str(player).strip()})
+        h.log_debug(self, _LOGGER, "Acquiring player locks: %s", unique_players)
+        async with contextlib.AsyncExitStack() as stack:
+            for player in unique_players:
+                lock = self._player_locks.setdefault(player, asyncio.Lock())
+                await stack.enter_async_context(lock)
+            try:
+                yield unique_players
+            finally:
+                h.log_debug(self, _LOGGER, "Released player locks: %s", unique_players)
+
+    def _update_speak_state(self, channel: str) -> None:
+        jobs = self._active_speak_jobs[channel]
+        state_key = f"{channel}_speak"
+        attr_key = f"{channel}_attributes"
+        if not jobs:
+            self.state[state_key] = False
+            self.state[attr_key] = {}
+        else:
+            active_players = sorted({player for job in jobs.values() for player in job["players"]})
+            latest_attrs = dict(list(jobs.values())[-1]["attributes"])
+            latest_attrs["active_players"] = active_players
+            latest_attrs["active_jobs"] = len(jobs)
+            self.state[state_key] = True
+            self.state[attr_key] = latest_attrs
+        self._refresh_entities()
+
+    def start_speak_job(self, channel: str, job_id: str, players: list[str], attributes: dict[str, Any]) -> None:
+        self._active_speak_jobs[channel][job_id] = {
+            "players": [str(p).strip().lower() for p in players if str(p).strip()],
+            "attributes": dict(attributes),
+        }
+        self._update_speak_state(channel)
+
+    def finish_speak_job(self, channel: str, job_id: str) -> None:
+        if job_id in self._active_speak_jobs[channel]:
+            self._active_speak_jobs[channel].pop(job_id, None)
+            self._update_speak_state(channel)
 
     def set_alexa_speak(self, is_on: bool, attributes: dict[str, Any]) -> None:
         self.state["alexa_speak"] = is_on
@@ -988,6 +1035,17 @@ class NotifierHub:
         use_speech = self.config.get(CONF_SPEECH_NOTIFICATIONS, True) and not dnd and (speech_location_ok or guest)
         use_phone = priority or (self.config.get(CONF_PHONE_NOTIFICATIONS, False) and bool(message) and not dnd and h.check_bool(data.get("phone", False)))
 
+        h.log_debug(
+            self,
+            _LOGGER,
+            "Dispatching notification: notify=%s persistent=%s speech=%s phone=%s priority=%s dnd=%s",
+            use_notification and bool(notify_services),
+            use_persistent,
+            use_speech,
+            use_phone,
+            priority,
+            dnd,
+        )
         self.set_debug("OK", {})
         try:
             if use_notification and notify_services:

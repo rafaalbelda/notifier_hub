@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Coroutine
 from typing import Any
+from uuid import uuid4
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
@@ -66,16 +68,21 @@ class GoogleManager:
     def __init__(self, hass: HomeAssistant, hub) -> None:
         self.hass = hass
         self.hub = hub
-        self.queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
-        self.worker_task = hass.loop.create_task(self._worker())
+        self._tasks: set[asyncio.Task[Any]] = set()
+
+    def _schedule_task(self, coro: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:
+        task = asyncio.create_task(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return task
 
     async def async_stop(self) -> None:
-        await self.queue.put(None)
-        self.worker_task.cancel()
-        try:
-            await self.worker_task
-        except asyncio.CancelledError:
-            pass
+        tasks = list(self._tasks)
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        self._tasks.clear()
 
     def _as_google_dict(self, google: Any) -> dict[str, Any] | None:
         if google is True or str(google).lower() in h.TRUE_VALUES:
@@ -86,22 +93,49 @@ class GoogleManager:
             return dict(google)
         return {}
 
-    def _players(self, value: Any) -> list[str]:
-        players = h.return_list(value) or h.return_list(self.hub.config.get(CONF_GOOGLE_PLAYERS, []))
+    def _all_google_players(self) -> list[str]:
+        configured = [
+            p
+            for p in h.return_list(self.hub.config.get(CONF_GOOGLE_PLAYERS, []))
+            if str(p).strip().lower() != "all"
+        ]
+        if configured:
+            resolved = self._resolve_player_list(configured, allow_all=False)
+            if resolved:
+                return resolved
+        return sorted(
+            state.entity_id.lower()
+            for state in self.hass.states.async_all("media_player")
+        )
+
+    def _resolve_player_list(self, players: list[str], allow_all: bool = True) -> list[str]:
         resolved: list[str] = []
         for player in players:
-            if player == "all" or player.startswith("media_player."):
-                resolved.append(player)
-            elif player.startswith("group."):
-                state = self.hass.states.get(player)
+            raw = str(player).strip()
+            lowered = raw.lower()
+            if not raw:
+                continue
+            if lowered == "all":
+                if allow_all:
+                    resolved.extend(self._all_google_players())
+            elif lowered.startswith("media_player."):
+                resolved.append(lowered)
+            elif lowered.startswith("group."):
+                state = self.hass.states.get(raw) or self.hass.states.get(lowered)
                 if state:
                     entities = state.attributes.get("entity_id", [])
-                    resolved.extend([e for e in entities if str(e).startswith("media_player.")])
+                    resolved.extend(
+                        [str(e).strip().lower() for e in entities if str(e).strip().lower().startswith("media_player.")]
+                    )
             else:
-                match = self._entity_from_friendly_name(player)
+                match = self._entity_from_friendly_name(raw)
                 if match:
-                    resolved.append(match)
+                    resolved.append(match.lower())
         return sorted(set(resolved))
+
+    def _players(self, value: Any) -> list[str]:
+        players = h.return_list(value) or h.return_list(self.hub.config.get(CONF_GOOGLE_PLAYERS, []))
+        return self._resolve_player_list(players, allow_all=True)
 
     def _entity_from_friendly_name(self, name: str) -> str | None:
         target = str(name).lower()
@@ -143,15 +177,15 @@ class GoogleManager:
             if not players:
                 self.hub.set_debug("Google Manager - players not found", {"google_error": "No media_player configured"})
                 return
-            await self.hass.services.async_call(
-                "media_player",
-                "play_media",
-                {
-                    "entity_id": players if len(players) > 1 else players[0],
-                    "media_content_id": media_content_id,
-                    "media_content_type": google_data.get("media_content_type", "music"),
-                },
-                blocking=False,
+            h.log_debug(self.hub, _LOGGER, "Google scheduling play_media=%s players=%s", media_content_id, players)
+            self._schedule_task(
+                self._play_media(
+                    {
+                        "players": players,
+                        "media_content_id": media_content_id,
+                        "media_content_type": google_data.get("media_content_type", "music"),
+                    }
+                )
             )
             return
 
@@ -172,33 +206,58 @@ class GoogleManager:
             or DEFAULT_GOOGLE_TTS_SERVICE
         )
         validate_tts_service(tts_service)
+        h.log_debug(self.hub, _LOGGER, "Google scheduling TTS players=%s tts_service=%s", players, tts_service)
 
-        await self.queue.put(
-            {
-                "message": message,
-                "players": players,
-                "volume": float(google_data.get("volume", self.hub.current_tts_volume())),
-                "wait_time": float(google_data.get("wait_time", self.hub.config.get(CONF_TTS_WAIT_TIME, 3.0))),
-                "language": language,
-                "tts_entity": str(google_data.get("tts_entity", google_data.get("engine_id", ""))),
-                "tts_service": tts_service,
-            }
+        self._schedule_task(
+            self._play_tts(
+                {
+                    "message": message,
+                    "players": players,
+                    "volume": float(google_data.get("volume", self.hub.current_tts_volume())),
+                    "wait_time": float(google_data.get("wait_time", self.hub.config.get(CONF_TTS_WAIT_TIME, 3.0))),
+                    "language": language,
+                    "tts_entity": str(google_data.get("tts_entity", google_data.get("engine_id", ""))),
+                    "tts_service": tts_service,
+                }
+            )
         )
 
     async def _call_notify(self, service: str, message: str) -> None:
         service = service.replace("notify.", "", 1)
         await self.hass.services.async_call("notify", service, {"message": message}, blocking=False)
 
-    async def _worker(self) -> None:
-        while True:
-            data = await self.queue.get()
-            if data is None:
-                self.queue.task_done()
-                return
-            self.hub.set_google_speak(True, data)
-            saved_volumes: dict[str, Any] = {}
+    async def _play_media(self, data: dict[str, Any]) -> None:
+        job_id = uuid4().hex
+        players = data["players"]
+        async with self.hub.acquire_players(players):
+            self.hub.start_speak_job("google", job_id, players, data)
             try:
-                players = data["players"]
+                await self.hass.services.async_call(
+                    "media_player",
+                    "play_media",
+                    {
+                        "entity_id": players if len(players) > 1 else players[0],
+                        "media_content_id": data["media_content_id"],
+                        "media_content_type": data.get("media_content_type", "music"),
+                    },
+                    blocking=False,
+                )
+            except asyncio.CancelledError:
+                raise
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.exception("Google Manager media playback error")
+                self.hub.set_debug("Google Manager - Worker Error", {"google_error": str(err)})
+            finally:
+                self.hub.finish_speak_job("google", job_id)
+
+    async def _play_tts(self, data: dict[str, Any]) -> None:
+        job_id = uuid4().hex
+        players = data["players"]
+        async with self.hub.acquire_players(players):
+            self.hub.start_speak_job("google", job_id, players, data)
+            saved_volumes: dict[str, Any] = {}
+            cancelled = False
+            try:
                 for player in players:
                     state = self.hass.states.get(player)
                     if state is not None:
@@ -213,20 +272,23 @@ class GoogleManager:
                 await self._call_tts(data)
 
                 await asyncio.sleep(h.estimate_speech_duration(data["message"], float(data["wait_time"])))
+            except asyncio.CancelledError:
+                cancelled = True
+                raise
             except Exception as err:  # noqa: BLE001
                 _LOGGER.exception("Google Manager error")
                 self.hub.set_debug("Google Manager - Worker Error", {"google_error": str(err)})
             finally:
-                for player, volume in saved_volumes.items():
-                    if volume is not None:
-                        await self.hass.services.async_call(
-                            "media_player",
-                            "volume_set",
-                            {"entity_id": player, "volume_level": volume},
-                            blocking=False,
-                        )
-                self.hub.set_google_speak(False, {})
-                self.queue.task_done()
+                if not cancelled:
+                    for player, volume in saved_volumes.items():
+                        if volume is not None:
+                            await self.hass.services.async_call(
+                                "media_player",
+                                "volume_set",
+                                {"entity_id": player, "volume_level": volume},
+                                blocking=False,
+                            )
+                self.hub.finish_speak_job("google", job_id)
 
     def _split_service(self, service_name: str) -> tuple[str, str]:
         return validate_tts_service(service_name)

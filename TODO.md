@@ -12,7 +12,7 @@ This document tracks feature requests, suggestions, and architectural improvemen
 
 ## 2. TTS Queuing & Concurrency Management
 > *Note: AlexaManager and GoogleManager already implement internal `asyncio.Queue` workers, but concurrency across players or multi-target dispatches can still overlap under certain conditions.*
-- [ ] **Cross-Manager / Global Media Player Queue**:
+- [x] **Cross-Manager / Global Media Player Queue**:
   - Review queue locking per `media_player` entity: ensure that if multiple automations trigger simultaneously on the same speaker (or across Alexa and Google platforms sharing speakers), notifications are cleanly queued per-device.
   - Implement sequential playback guarantees across shared targets to avoid cutting off or clipping simultaneous announcements.
 
@@ -87,3 +87,8 @@ This document tracks feature requests, suggestions, and architectural improvemen
     https://github.com/rafaalbelda/notifier_hub/issues/6
 
 
+
+## 9. Debug Logging to Home Assistant Logs
+- [x] **Emit Debug Traces to Home Assistant Logger (`_LOGGER.debug` & `CONF_DEBUG`)**:
+  - Added `helpers.log_debug()` so debug traces are emitted via `_LOGGER.debug(...)` when Home Assistant debug logging is enabled for `custom_components.notifier_hub`, and via `_LOGGER.info("[DEBUG] ...")` when the integration's `debug` (`CONF_DEBUG`) option/switch is enabled.
+  - Added debug traces across `NotifierHub` (`set_debug`, `acquire_players`, `dispatch`), `AlexaManager`, `GoogleManager`, `NotificationManager`, and `PhoneManager`.

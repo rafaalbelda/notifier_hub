@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 
 from . import helpers as h
 from .const import DEFAULT_HA_SIP_ADDON
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class PhoneManager:
@@ -29,6 +32,7 @@ class PhoneManager:
         called_number = str(data.get("called_number") or self.hub.config.get("called_number", ""))
         if not called_number:
             return
+        h.log_debug(self.hub, _LOGGER, "Sending voice call to=%s", called_number)
         sip_server = self.hub.config.get("sip_server_name", "fritz.box:5060")
         await self.hass.services.async_call(
             "hassio",

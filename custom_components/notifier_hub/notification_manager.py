@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 import html as html_lib
+import logging
 import re
 from typing import Any
 
@@ -10,6 +11,8 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from . import helpers as h
+
+_LOGGER = logging.getLogger(__name__)
 
 SUB_NOWRAP = [(r"\s+", r" "), (r" +", r" ")]
 SUB_WRAP = [(r" +", r" "), (r"\s\s+", r"\n")]
@@ -160,6 +163,7 @@ class NotificationManager:
         persistent_notification_id = data.get("persistent_notification_id")
 
         self.hub.set_last_message(message[:245])
+        h.log_debug(self.hub, _LOGGER, "Sending notify services=%s", notify_services)
 
         for raw in notify_services:
             service = h.service_name(raw)

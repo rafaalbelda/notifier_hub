@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 from typing import Any
 
@@ -232,3 +233,11 @@ def resolve_voice_message(
         preserve_ssml=preserve_ssml or "<speak>" in text.lower(),
         custom_substitutions=subs,
     )
+
+
+def log_debug(hub: Any, logger: logging.Logger, message: str, *args: Any) -> None:
+    """Emit debug logs when HA debug logging is enabled or CONF_DEBUG is active."""
+    if logger.isEnabledFor(logging.DEBUG):
+        logger.debug(message, *args)
+    elif hub is not None and getattr(hub, "config", {}).get("debug", False):
+        logger.info("[DEBUG] " + message, *args)

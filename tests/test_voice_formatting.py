@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -183,18 +184,22 @@ async def test_notification_manager_mobile_entity_tts(monkeypatch: pytest.Monkey
 
 
 @pytest.mark.asyncio
-async def test_alexa_and_google_managers_queue_clean_message() -> None:
+async def test_alexa_and_google_managers_queue_clean_message(monkeypatch: pytest.MonkeyPatch) -> None:
     hass = _make_fake_hass()
     hub = _make_fake_hub()
 
     alexa = AlexaManager(hass, hub)
-    alexa.queue = SimpleNamespace(put=AsyncMock())
+    alexa_payloads: list[dict] = []
+    monkeypatch.setattr(alexa, "_play_tts", AsyncMock(side_effect=lambda data: alexa_payloads.append(data)))
     await alexa.speak(True, {"message": "**Hola** 🚀 [enlace](https://example.com)"})
-    alexa.queue.put.assert_awaited_once()
-    assert alexa.queue.put.call_args[0][0]["message"] == "Hola enlace"
+    await asyncio.gather(*list(alexa._tasks))
+    assert len(alexa_payloads) == 1
+    assert alexa_payloads[0]["message"] == "Hola enlace"
 
     google = GoogleManager(hass, hub)
-    google.queue = SimpleNamespace(put=AsyncMock())
+    google_payloads: list[dict] = []
+    monkeypatch.setattr(google, "_play_tts", AsyncMock(side_effect=lambda data: google_payloads.append(data)))
     await google.speak(True, {"message": "<b>Hola</b> ✅ & adiós"})
-    google.queue.put.assert_awaited_once()
-    assert google.queue.put.call_args[0][0]["message"] == "Hola y adiós"
+    await asyncio.gather(*list(google._tasks))
+    assert len(google_payloads) == 1
+    assert google_payloads[0]["message"] == "Hola y adiós"

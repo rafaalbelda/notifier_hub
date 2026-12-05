@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
+from collections.abc import Coroutine
 from typing import Any
+from uuid import uuid4
 
 from homeassistant.core import HomeAssistant
 
 from . import helpers as h
+
+_LOGGER = logging.getLogger(__name__)
 
 ALEXA_SERVICE = "alexa_media"
 SUPPORTED_LANGUAGES = {
@@ -27,12 +32,21 @@ class AlexaManager:
     def __init__(self, hass: HomeAssistant, hub) -> None:
         self.hass = hass
         self.hub = hub
-        self.queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
-        self.volumes_saved: dict[str, float] = {}
-        self.worker_task = hass.loop.create_task(self._worker())
+        self._tasks: set[asyncio.Task[Any]] = set()
+
+    def _schedule_task(self, coro: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:
+        task = asyncio.create_task(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return task
 
     async def async_stop(self) -> None:
-        self.worker_task.cancel()
+        tasks = list(self._tasks)
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        self._tasks.clear()
 
     def _entity_exists(self, entity_id: str) -> bool:
         return self.hass.states.get(entity_id) is not None
@@ -159,50 +173,117 @@ class AlexaManager:
             return
 
         if media_content_id := alexa.get("media_content_id"):
-            await self._save_and_set_volume(media_player, volume, default_volume)
-            await self.hass.services.async_call(
-                "media_player",
-                "play_media",
-                {
-                    "entity_id": media_player,
-                    "media_content_id": media_content_id,
-                    "media_content_type": alexa.get("media_content_type"),
-                    "extra": {"timer": alexa.get("extra", 0)},
-                },
-                blocking=False,
+            h.log_debug(self.hub, _LOGGER, "Alexa scheduling play_media=%s players=%s volume=%s", media_content_id, media_player, volume)
+            self._schedule_task(
+                self._play_media(
+                    {
+                        **alexa,
+                        "media_content_id": media_content_id,
+                        "media_player": media_player,
+                        "volume": volume,
+                        "default_volume": default_volume,
+                    }
+                )
             )
             return
 
         if message:
-            await self.queue.put({**alexa, "message": message, "media_player": media_player, "volume": volume, "default_volume": default_volume})
+            h.log_debug(self.hub, _LOGGER, "Alexa scheduling TTS players=%s volume=%s type=%s", media_player, volume, alexa.get("type", "tts"))
+            self._schedule_task(
+                self._play_tts(
+                    {
+                        **alexa,
+                        "message": message,
+                        "media_player": media_player,
+                        "volume": volume,
+                        "default_volume": default_volume,
+                    }
+                )
+            )
 
-    async def _save_and_set_volume(self, players: list[str], volume: float, default_volume: float) -> None:
-        self.volumes_saved = {}
+    async def _save_and_set_volume(
+        self, players: list[str], volume: float, default_volume: float
+    ) -> dict[str, float]:
+        saved_volumes: dict[str, float] = {}
         for player in players:
             state = self.hass.states.get(player)
             old = state.attributes.get("volume_level") if state else None
             if old != volume:
-                self.volumes_saved[player] = default_volume if old is None else float(old)
+                saved_volumes[player] = default_volume if old is None else float(old)
         if players:
-            await self.hass.services.async_call("media_player", "volume_set", {"entity_id": players, "volume_level": volume}, blocking=False)
+            await self.hass.services.async_call(
+                "media_player",
+                "volume_set",
+                {"entity_id": players, "volume_level": volume},
+                blocking=False,
+            )
+        return saved_volumes
 
-    async def _restore_volume(self) -> None:
-        for player, volume in self.volumes_saved.items():
-            await self.hass.services.async_call("media_player", "volume_set", {"entity_id": player, "volume_level": volume}, blocking=False)
+    async def _restore_volume(self, saved_volumes: dict[str, float]) -> None:
+        for player, volume in saved_volumes.items():
+            await self.hass.services.async_call(
+                "media_player",
+                "volume_set",
+                {"entity_id": player, "volume_level": volume},
+                blocking=False,
+            )
             await asyncio.sleep(1)
-        self.volumes_saved = {}
 
-    async def _worker(self) -> None:
-        while True:
-            data = await self.queue.get()
+    async def _play_media(self, data: dict[str, Any]) -> None:
+        job_id = uuid4().hex
+        players = data["media_player"]
+        volume = float(data["volume"])
+        default_volume = float(data["default_volume"])
+        async with self.hub.acquire_players(players):
+            self.hub.start_speak_job("alexa", job_id, players, data)
+            saved_volumes: dict[str, float] = {}
+            cancelled = False
             try:
-                self.hub.set_alexa_speak(True, data)
-                players = data["media_player"]
-                volume = float(data["volume"])
+                saved_volumes = await self._save_and_set_volume(players, volume, default_volume)
+                await self.hass.services.async_call(
+                    "media_player",
+                    "play_media",
+                    {
+                        "entity_id": players,
+                        "media_content_id": data["media_content_id"],
+                        "media_content_type": data.get("media_content_type"),
+                        "extra": {"timer": data.get("extra", 0)},
+                    },
+                    blocking=False,
+                )
+                wait_time = float(data.get("wait_time", self.hub.config.get("tts_wait_time", 3.0)))
+                if wait_time > 0:
+                    await asyncio.sleep(wait_time)
+                self.hub.set_debug("OK", {})
+            except asyncio.CancelledError:
+                cancelled = True
+                raise
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.exception("Alexa Manager media playback error")
+                self.hub.set_debug("Alexa Manager - Worker Error", {"alexa_error": str(err)})
+            finally:
+                if saved_volumes and not cancelled:
+                    await self._restore_volume(saved_volumes)
+                self.hub.finish_speak_job("alexa", job_id)
+
+    async def _play_tts(self, data: dict[str, Any]) -> None:
+        job_id = uuid4().hex
+        players = data["media_player"]
+        volume = float(data["volume"])
+        async with self.hub.acquire_players(players):
+            self.hub.start_speak_job("alexa", job_id, players, data)
+            saved_volumes: dict[str, float] = {}
+            cancelled = False
+            try:
                 if h.check_bool(data.get("auto_volumes", False)):
-                    await self.hass.services.async_call("media_player", "volume_set", {"entity_id": players, "volume_level": volume}, blocking=False)
-                    continue
-                await self._save_and_set_volume(players, volume, float(data["default_volume"]))
+                    await self.hass.services.async_call(
+                        "media_player",
+                        "volume_set",
+                        {"entity_id": players, "volume_level": volume},
+                        blocking=False,
+                    )
+                    return
+                saved_volumes = await self._save_and_set_volume(players, volume, float(data["default_volume"]))
                 msg = str(data.get("message", ""))
                 msg = self._build_ssml(msg, data)
                 data_type = str(data.get("type", "tts")).lower().replace("dropin", "dropin_notification")
@@ -213,11 +294,20 @@ class AlexaManager:
                     {"message": msg.strip(), "target": players, "data": alexa_data},
                     blocking=False,
                 )
-                await asyncio.sleep(h.estimate_speech_duration(msg, float(data.get("wait_time", self.hub.config.get("tts_wait_time", 3.0)))))
-                await self._restore_volume()
+                await asyncio.sleep(
+                    h.estimate_speech_duration(
+                        msg,
+                        float(data.get("wait_time", self.hub.config.get("tts_wait_time", 3.0))),
+                    )
+                )
                 self.hub.set_debug("OK", {})
+            except asyncio.CancelledError:
+                cancelled = True
+                raise
             except Exception as err:  # noqa: BLE001
+                _LOGGER.exception("Alexa Manager error")
                 self.hub.set_debug("Alexa Manager - Worker Error", {"alexa_error": str(err)})
             finally:
-                self.hub.set_alexa_speak(False, {})
-                self.queue.task_done()
+                if saved_volumes and not cancelled:
+                    await self._restore_volume(saved_volumes)
+                self.hub.finish_speak_job("alexa", job_id)

@@ -29,7 +29,7 @@ This document tracks feature requests, suggestions, and architectural improvemen
   - Provide fallback / timeout handling if HA or speaker integrations do not cleanly report track completion.
 
 ## 5. RAW Companion App Command Support
-- [ ] **Native Companion App Command Pass-through**:
+- [x] **Native Companion App Command Pass-through**:
   - Allow raw `command` mode payloads for Home Assistant Companion App notifications (e.g., `command_volume_level`, `command_screen_on`, `command_bluetooth`, TTS alarms, etc.).
   - Ensure raw payloads can bypass standard text notification wrapper formatting and pass custom `data` directly to `notify.mobile_app_*`.
 

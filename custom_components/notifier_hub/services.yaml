@@ -125,7 +125,7 @@ send:
     #   default: ""
     # mobile:
     #   name: Opciones de mobile_app
-    #   description: Diccionario con opciones adicionales para notify.mobile_app_*. Usa tts true para enviar tts_text.
+    #   description: Diccionario con opciones adicionales para notify.mobile_app_*. Usa tts true para enviar tts_text o raw true (o mensajes command_*) para comandos nativos sin formatear.
     #   selector:
     #     object:
     #   default: ""

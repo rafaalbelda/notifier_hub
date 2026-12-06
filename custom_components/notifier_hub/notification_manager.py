@@ -115,6 +115,24 @@ class NotificationManager:
             payload["image"] = image.replace("config/www", "local")
         return prepared_message, prepared_title, payload
 
+    def _build_raw_mobile_service_data(
+        self,
+        message: str,
+        title: str,
+        mobile: Any,
+        target: Any,
+    ) -> dict[str, Any]:
+        service_data: dict[str, Any] = {"message": message}
+        if title and not h.is_companion_command(message):
+            service_data["title"] = title
+        if isinstance(mobile, dict):
+            payload = {k: v for k, v in mobile.items() if k != "raw"}
+            if payload:
+                service_data["data"] = payload
+        if target:
+            service_data["target"] = h.return_list(target) if not isinstance(target, list) else target
+        return service_data
+
     async def send_persistent(self, data: dict[str, Any]) -> None:
         timestamp = datetime.now().strftime("%H:%M:%S")
         message = h.replace_regular(data.get("message", ""), SUB_WRAP if self.hub.config.get("wrap_text") else SUB_NOWRAP)
@@ -162,7 +180,10 @@ class NotificationManager:
         discord = data.get("discord", "")
         persistent_notification_id = data.get("persistent_notification_id")
 
-        self.hub.set_last_message(message[:245])
+        raw_mobile = h.is_raw_mobile_request(data)
+        companion_cmd = h.is_companion_command(message)
+        if not companion_cmd:
+            self.hub.set_last_message(message[:245])
         h.log_debug(self.hub, _LOGGER, "Sending notify services=%s", notify_services)
 
         for raw in notify_services:
@@ -170,11 +191,49 @@ class NotificationManager:
             if service in ["false", "off", "no", "0"]:
                 continue
             notify_entity_id = self._notify_entity_id(raw, service)
+            is_mobile_notify = self._is_mobile_notify_target(service, notify_entity_id)
+            if companion_cmd and not is_mobile_notify:
+                h.log_debug(
+                    self.hub,
+                    _LOGGER,
+                    "Skipping non-mobile target %s for Companion App command %s",
+                    service,
+                    message,
+                )
+                continue
+
             payload: dict[str, Any] = {}
             prepared_message, prepared_title = self._prepare_text(html, message, title)
 
             if notify_entity_id:
-                is_mobile_notify = self._is_mobile_notify_target(service, notify_entity_id)
+                if is_mobile_notify and raw_mobile:
+                    raw_service_data = self._build_raw_mobile_service_data(message, title, mobile, target)
+                    if "data" in raw_service_data:
+                        mobile_service = self._mobile_app_service_for_entity(service, notify_entity_id)
+                        if mobile_service:
+                            await self.hass.services.async_call(
+                                "notify",
+                                mobile_service,
+                                raw_service_data,
+                                blocking=False,
+                            )
+                            continue
+                        self.hub.set_debug(
+                            "mobile notify data ignored",
+                            {
+                                "notify_entity": notify_entity_id,
+                                "reason": "notify.send_message does not accept data and no notify.mobile_app_* service was found",
+                            },
+                        )
+                    entity_data = {k: v for k, v in raw_service_data.items() if k in {"message", "title"}}
+                    await self.hass.services.async_call(
+                        "notify",
+                        "send_message",
+                        entity_data,
+                        target={"entity_id": notify_entity_id},
+                        blocking=False,
+                    )
+                    continue
                 if is_mobile_notify:
                     prepared_message, prepared_title, payload = self._build_mobile_payload(
                         data, message, title, prepared_message, mobile, actions, image
@@ -279,7 +338,12 @@ class NotificationManager:
                         payload["images"] = image.replace("config/www", "local")
                     prepared_message = ""
 
-            elif self._is_mobile_notify_target(service):
+            elif is_mobile_notify and raw_mobile:
+                service_data = self._build_raw_mobile_service_data(message, title, mobile, target)
+                await self.hass.services.async_call("notify", service, service_data, blocking=False)
+                continue
+
+            elif is_mobile_notify:
                 prepared_message, prepared_title, payload = self._build_mobile_payload(
                     data, message, title, prepared_message, mobile, actions, image
                 )

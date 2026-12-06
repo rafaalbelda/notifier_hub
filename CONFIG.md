@@ -23,9 +23,11 @@ Notifier Hub combines initial setup (`entry.data`), UI options (`entry.options`)
 ## Configuration Methods
 
 1. **Integration UI**: **Settings > Devices & services > Notifier Hub > Configure** (organized into collapsible sections).
-2. **Runtime Entities**: Toggle switches (`switch.notifier_hub_*`), Auto Volume period start times (`time.notifier_hub_*`), and period volume levels (`number.notifier_hub_*`) update configuration immediately without reloading.
-3. **Service `notifier_hub.set_config`** *(admin only)*: Updates allowed configuration keys at runtime without restarting Home Assistant.
-4. **YAML Import** *(legacy)*: `notifier_hub:` in `configuration.yaml` imports settings on first setup into a single config entry.
+2. **Runtime Entities**: Toggle switches (`switch.notifier_hub_*`), Auto Volume period start times (`time.notifier_hub_*`), and period volume levels (`number.notifier_hub_*`) update and persist configuration in `entry.options` immediately without reloading.
+3. **Service `notifier_hub.set_config`** *(admin only)*: Updates allowed configuration keys in memory at runtime without restarting Home Assistant (changes remain until the integration is reloaded or Home Assistant restarts).
+4. **YAML Import** *(legacy)*: `notifier_hub:` in `configuration.yaml` imports settings on first setup into a single config entry (`entry.data`).
+
+Effective resolution order: internal defaults → `entry.data` (initial setup / YAML) → `entry.options` (UI / runtime entities) → `notifier_hub.set_config` (in-memory) → per-message parameters in `notifier_hub.send`.
 
 ---
 
@@ -34,7 +36,7 @@ Notifier Hub combines initial setup (`entry.data`), UI options (`entry.options`)
 | Key | Type | Default | UI / Runtime | Description |
 |---|---|---|---|---|
 | `personal_assistant` | `string` | `"Assistant"` | UI, `set_config`, YAML | Assistant name shown in notification titles (Telegram, `mobile_app`, persistent notifications) and `sensor.notifier_hub_personal_assistant`. |
-| `debug` | `boolean` | `false` | `set_config`, YAML | Enables detailed status/error attributes on `sensor.notifier_hub_debug`. |
+| `debug` | `boolean` | `false` | `set_config`, YAML | Enables detailed status/error attributes on `sensor.notifier_hub_debug` and emits `[DEBUG]` traces to Home Assistant logs. |
 | `wrap_text` | `boolean` | `false` | `set_config`, YAML | Controls text substitution wrapping (`SUB_WRAP` vs `SUB_NOWRAP`) when formatting persistent/text notifications. |
 
 ---
@@ -56,7 +58,7 @@ Notifier Hub combines initial setup (`entry.data`), UI options (`entry.options`)
 | `screen_notifications` | `boolean` | `true` | UI, Switch, `set_config`, YAML | Enables/disables Home Assistant persistent notifications (`no_show` overrides per message). |
 | `notify_services` | `list[string]` | `[]` | UI, `set_config`, YAML | Default `notify.*` services or `notify.*` entities used when `notify: true`. Falls back to `persistent_notification` if empty. In the UI this is split into service targets and entity targets. |
 | `ha_event_notifications` | `boolean` | `true` | UI, Switch, `set_config`, YAML | Enables/disables notifications for Home Assistant lifecycle events (`started`, `stop`, `final_write`, `close`, `restart`). |
-| `ha_event_notify_services` | `list[string]` | `[]` | UI, `set_config`, YAML | Dedicated `notify.*` targets for HA lifecycle events. Falls back to `notify_services` if empty. |
+| `ha_event_notify_services` | `list[string]` | `[]` | UI, `set_config`, YAML | Dedicated `notify.*` targets for HA lifecycle events. Falls back to `notify_services` if empty. In the UI this is split into service targets and entity targets. |
 
 ---
 
@@ -69,8 +71,8 @@ Notifier Hub combines initial setup (`entry.data`), UI options (`entry.options`)
 | `default_language` | `string` | `"es-ES"` | UI, `set_config`, YAML | Default locale for TTS, SSML, and phone calls (e.g. `en-US`, `es-ES`, `pt-BR`). |
 | `default_volume` | `float` (`0.0–1.0`) | `0.30` | UI, `set_config`, YAML | Fallback TTS volume when Auto Volume is disabled and no per-message `volume` is specified. |
 | `tts_wait_time` | `float` (`0.0–60.0`) | `3.0` | UI, `set_config`, YAML | Extra buffer (seconds) added to estimated speech duration before restoring player volume. |
-| `voice_clean` | `boolean` | `true` | `set_config` | Strips Markdown, URLs, emojis, and technical prefixes from spoken messages when no `message_tts` is provided. |
-| `voice_substitutions` | `dict` / `list` | `None` | `set_config` | Custom regex/text replacements applied before speaking when `voice_clean` is active. |
+| `voice_clean` | `boolean` | `true` | `set_config`, YAML | Strips Markdown, URLs, emojis, and technical prefixes from spoken messages when no `message_tts` is provided. |
+| `voice_substitutions` | `dict` / `list` | `None` | `set_config`, YAML | Custom regex/text replacements applied before speaking when `voice_clean` is active (supports `{pattern: replacement}` dict, `[[pattern, replacement]]`, or `[{"pattern": ..., "replacement": ...}]`). |
 
 ---
 
@@ -100,7 +102,7 @@ Notifier Hub combines initial setup (`entry.data`), UI options (`entry.options`)
 |---|---|---|---|---|
 | `phone_notifications` | `boolean` | `false` | UI, Switch, `set_config`, YAML | Enables/disables outbound SIP voice calls via the `ha-sip` add-on. |
 | `sip_server_name` | `string` | `"fritz.box:5060"` | UI, `set_config`, YAML | SIP server host and port used to build `sip:<number>@<sip_server_name>`. |
-| `called_number` | `string` | `""` | `set_config` | Default destination phone number when not provided per message. |
+| `called_number` | `string` | `""` | `set_config`, YAML | Default destination phone number when not provided per message. |
 
 ---
 
@@ -115,7 +117,7 @@ Notifier Hub combines initial setup (`entry.data`), UI options (`entry.options`)
 
 ### Auto Volume Periods
 
-Each period has an editable `time.*` entity (start time, `HH:MM:SS`) and `number.*` entity (volume `0–100`), also configurable via `set_config`:
+Each period has an editable `time.notifier_hub_<period>_start` entity (start time, `HH:MM:SS`) and `number.notifier_hub_<period>_volume` entity (volume `0–100`), also configurable via `set_config`:
 
 | Period key | Label | Default start (`auto_volume_<period>_time`) | Default volume (`auto_volume_<period>_volume`) |
 |---|---|---|---|

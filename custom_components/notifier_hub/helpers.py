@@ -6,6 +6,13 @@ from typing import Any
 
 TRUE_VALUES = {"true", "on", "yes", "1"}
 FALSE_VALUES = {"false", "off", "no", "0"}
+COMPANION_RAW_COMMANDS = frozenset(
+    {
+        "clear_notification",
+        "request_location_update",
+        "remove_channel",
+    }
+)
 
 VOICE_AMPERSAND_BY_LANG = {
     "es": "y",
@@ -49,6 +56,22 @@ def check_bool(value: Any) -> bool:
 
 def check_notify(value: Any) -> bool:
     return not (str(value).lower() in FALSE_VALUES or value == 0)
+
+
+def is_companion_command(message: str) -> bool:
+    """Return True if message is a Home Assistant Companion App command."""
+    normalized = str(message or "").strip()
+    return normalized.startswith("command_") or normalized in COMPANION_RAW_COMMANDS
+
+
+def is_raw_mobile_request(data: dict[str, Any]) -> bool:
+    """Return True if the notification payload should use raw mobile_app pass-through."""
+    if check_bool(data.get("raw")):
+        return True
+    mobile = data.get("mobile")
+    if isinstance(mobile, dict) and check_bool(mobile.get("raw")):
+        return True
+    return is_companion_command(str(data.get("message", "")))
 
 
 def return_list(value: Any) -> list[str]:

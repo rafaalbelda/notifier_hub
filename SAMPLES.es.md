@@ -206,6 +206,34 @@ data:
     voice_clean: true
 ```
 
+#### Comandos RAW de Companion App (`command_*` / `raw: true`)
+
+Los comandos nativos de Home Assistant Companion App (`command_*`, `clear_notification`, `request_location_update`) omiten automáticamente el formateo de texto, las notificaciones persistentes, el seguimiento de confirmaciones y los destinos que no sean móviles:
+
+```yaml
+action: notifier_hub.send
+data:
+  message: "command_volume_level"
+  notify: notify.mobile_app_telefono
+  mobile:
+    command: 15
+    media_stream: "music_stream"
+```
+
+Usa `raw: true` (dentro de `mobile:` o en la raíz) para enviar cualquier payload intacto, sin el prefijo `[Assistant - HH:MM:SS]` ni sustituciones de texto:
+
+```yaml
+action: notifier_hub.send
+data:
+  title: "Título exacto"
+  message: "Mensaje   sin formatear"
+  notify: notify.mobile_app_telefono
+  mobile:
+    raw: true
+    ttl: 0
+    priority: "high"
+```
+
 ---
 
 ### Pushover
@@ -635,6 +663,15 @@ data:
     tts_wait_time: 3.5
     auto_volume_night_time: "23:00:00"
     auto_volume_night_volume: 20
+```
+
+### Activar atributos de depuración y trazas `[DEBUG]` en el registro
+
+```yaml
+action: notifier_hub.set_config
+data:
+  config:
+    debug: true
 ```
 
 ---

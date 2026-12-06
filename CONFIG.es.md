@@ -23,9 +23,11 @@ Notifier Hub combina la configuración inicial (`entry.data`), las opciones de i
 ## Métodos de configuración
 
 1. **Interfaz de la integración**: **Ajustes > Dispositivos y servicios > Notifier Hub > Configurar** (organizado en secciones desplegables).
-2. **Entidades en tiempo real**: Los interruptores (`switch.notifier_hub_*`), horas de inicio de Auto Volume (`time.notifier_hub_*`) y niveles de volumen (`number.notifier_hub_*`) actualizan la configuración al instante sin recargar.
-3. **Servicio `notifier_hub.set_config`** *(solo administradores)*: Actualiza en tiempo real las claves de configuración permitidas sin reiniciar Home Assistant.
-4. **Importación YAML** *(heredado)*: `notifier_hub:` en `configuration.yaml` importa los ajustes en la configuración inicial dentro de una única entrada de integración.
+2. **Entidades en tiempo real**: Los interruptores (`switch.notifier_hub_*`), horas de inicio de Auto Volume (`time.notifier_hub_*`) y niveles de volumen (`number.notifier_hub_*`) actualizan y persisten la configuración en `entry.options` al instante sin recargar.
+3. **Servicio `notifier_hub.set_config`** *(solo administradores)*: Actualiza en memoria en tiempo real las claves de configuración permitidas sin reiniciar Home Assistant (los cambios permanecen hasta recargar la integración o reiniciar Home Assistant).
+4. **Importación YAML** *(heredado)*: `notifier_hub:` en `configuration.yaml` importa los ajustes en la configuración inicial dentro de una única entrada de integración (`entry.data`).
+
+Orden de resolución efectivo: valores por defecto internos → `entry.data` (configuración inicial / YAML) → `entry.options` (interfaz / entidades en tiempo real) → `notifier_hub.set_config` (en memoria) → parámetros por mensaje en `notifier_hub.send`.
 
 ---
 
@@ -34,7 +36,7 @@ Notifier Hub combina la configuración inicial (`entry.data`), las opciones de i
 | Clave | Tipo | Por defecto | UI / Runtime | Descripción |
 |---|---|---|---|---|
 | `personal_assistant` | `string` | `"Assistant"` | UI, `set_config`, YAML | Nombre del asistente mostrado en títulos de notificación (Telegram, `mobile_app`, notificaciones persistentes) y en `sensor.notifier_hub_personal_assistant`. |
-| `debug` | `boolean` | `false` | `set_config`, YAML | Activa atributos detallados de estado y error en `sensor.notifier_hub_debug`. |
+| `debug` | `boolean` | `false` | `set_config`, YAML | Activa atributos detallados de estado y error en `sensor.notifier_hub_debug` y emite trazas `[DEBUG]` en los registros de Home Assistant. |
 | `wrap_text` | `boolean` | `false` | `set_config`, YAML | Controla el ajuste de texto (`SUB_WRAP` frente a `SUB_NOWRAP`) al formatear notificaciones de texto y persistentes. |
 
 ---
@@ -56,7 +58,7 @@ Notifier Hub combina la configuración inicial (`entry.data`), las opciones de i
 | `screen_notifications` | `boolean` | `true` | UI, Switch, `set_config`, YAML | Activa o desactiva las notificaciones persistentes en Home Assistant (`no_show` permite omitirla por mensaje). |
 | `notify_services` | `list[string]` | `[]` | UI, `set_config`, YAML | Servicios `notify.*` o entidades `notify.*` por defecto cuando `notify: true`. Si está vacío, usa `persistent_notification`. En la UI se divide en servicios y entidades destino. |
 | `ha_event_notifications` | `boolean` | `true` | UI, Switch, `set_config`, YAML | Activa o desactiva avisos del ciclo de vida de Home Assistant (`started`, `stop`, `final_write`, `close`, `restart`). |
-| `ha_event_notify_services` | `list[string]` | `[]` | UI, `set_config`, YAML | Destinos `notify.*` dedicados para eventos de HA. Si está vacío, usa `notify_services` como fallback. |
+| `ha_event_notify_services` | `list[string]` | `[]` | UI, `set_config`, YAML | Destinos `notify.*` dedicados para eventos de HA. Si está vacío, usa `notify_services` como fallback. En la UI se divide en servicios y entidades destino. |
 
 ---
 
@@ -69,8 +71,8 @@ Notifier Hub combina la configuración inicial (`entry.data`), las opciones de i
 | `default_language` | `string` | `"es-ES"` | UI, `set_config`, YAML | Idioma/locale por defecto para TTS, SSML y llamadas telefónicas (p. ej. `es-ES`, `en-US`, `pt-BR`). |
 | `default_volume` | `float` (`0.0–1.0`) | `0.30` | UI, `set_config`, YAML | Volumen TTS de respaldo cuando Auto Volume está desactivado y no se indica `volume` en el mensaje. |
 | `tts_wait_time` | `float` (`0.0–60.0`) | `3.0` | UI, `set_config`, YAML | Margen adicional (segundos) sumado a la duración estimada del habla antes de restaurar el volumen. |
-| `voice_clean` | `boolean` | `true` | `set_config` | Elimina Markdown, URLs, emojis y prefijos técnicos al hablar cuando no se pasa `message_tts`. |
-| `voice_substitutions` | `dict` / `list` | `None` | `set_config` | Reemplazos regex/texto personalizados aplicados antes de hablar cuando `voice_clean` está activo. |
+| `voice_clean` | `boolean` | `true` | `set_config`, YAML | Elimina Markdown, URLs, emojis y prefijos técnicos al hablar cuando no se pasa `message_tts`. |
+| `voice_substitutions` | `dict` / `list` | `None` | `set_config`, YAML | Reemplazos regex/texto personalizados aplicados antes de hablar cuando `voice_clean` está activo (acepta diccionario `{patrón: reemplazo}`, `[[patrón, reemplazo]]` o `[{"pattern": ..., "replacement": ...}]`). |
 
 ---
 
@@ -100,7 +102,7 @@ Notifier Hub combina la configuración inicial (`entry.data`), las opciones de i
 |---|---|---|---|---|
 | `phone_notifications` | `boolean` | `false` | UI, Switch, `set_config`, YAML | Activa o desactiva las llamadas SIP salientes mediante el add-on `ha-sip`. |
 | `sip_server_name` | `string` | `"fritz.box:5060"` | UI, `set_config`, YAML | Host y puerto del servidor SIP usado para construir `sip:<numero>@<sip_server_name>`. |
-| `called_number` | `string` | `""` | `set_config` | Número de teléfono de destino por defecto cuando no se indica en el mensaje. |
+| `called_number` | `string` | `""` | `set_config`, YAML | Número de teléfono de destino por defecto cuando no se indica en el mensaje. |
 
 ---
 
@@ -115,7 +117,7 @@ Notifier Hub combina la configuración inicial (`entry.data`), las opciones de i
 
 ### Franjas de Auto Volume
 
-Cada franja dispone de una entidad editable `time.*` (hora de inicio, `HH:MM:SS`) y `number.*` (volumen `0–100`), también modificables mediante `set_config`:
+Cada franja dispone de una entidad editable `time.notifier_hub_<franja>_start` (hora de inicio, `HH:MM:SS`) y `number.notifier_hub_<franja>_volume` (volumen `0–100`), también modificables mediante `set_config`:
 
 | Clave de franja | Etiqueta | Inicio por defecto (`auto_volume_<franja>_time`) | Volumen por defecto (`auto_volume_<franja>_volume`) |
 |---|---|---|---|

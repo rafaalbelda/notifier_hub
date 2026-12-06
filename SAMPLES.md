@@ -206,6 +206,34 @@ data:
     voice_clean: true
 ```
 
+#### RAW Companion App commands (`command_*` / `raw: true`)
+
+Native Companion App commands (`command_*`, `clear_notification`, `request_location_update`) automatically bypass text formatting, persistent notifications, confirmation tracking, and non-mobile targets:
+
+```yaml
+action: notifier_hub.send
+data:
+  message: "command_volume_level"
+  notify: notify.mobile_app_phone
+  mobile:
+    command: 15
+    media_stream: "music_stream"
+```
+
+Use `raw: true` (inside `mobile:` or at the root) to pass any payload through untouched without the `[Assistant - HH:MM:SS]` title prefix or text substitutions:
+
+```yaml
+action: notifier_hub.send
+data:
+  title: "Exact Title"
+  message: "Unformatted   message"
+  notify: notify.mobile_app_phone
+  mobile:
+    raw: true
+    ttl: 0
+    priority: "high"
+```
+
 ---
 
 ### Pushover
@@ -635,6 +663,15 @@ data:
     tts_wait_time: 3.5
     auto_volume_night_time: "23:00:00"
     auto_volume_night_volume: 20
+```
+
+### Enable debug attributes and `[DEBUG]` log traces
+
+```yaml
+action: notifier_hub.set_config
+data:
+  config:
+    debug: true
 ```
 
 ---

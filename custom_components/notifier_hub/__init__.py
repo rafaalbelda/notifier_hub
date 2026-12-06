@@ -160,6 +160,7 @@ SEND_SCHEMA = vol.Schema(
         vol.Optional("telegram", default=""): object,
         vol.Optional("pushover", default=""): object,
         vol.Optional("mobile", default=""): object,
+        vol.Optional("raw", default=False): object,
         vol.Optional("discord", default=""): object,
     },
     extra=vol.ALLOW_EXTRA,
@@ -1030,8 +1031,11 @@ class NotifierHub:
         defaults = h.return_list(self.config.get(CONF_NOTIFY_SERVICES, [])) or ["persistent_notification"]
         notify_services = h.normalize_notify_list(data.get("notify", True), defaults)
 
+        raw_mobile = h.is_raw_mobile_request(data)
+        companion_cmd = h.is_companion_command(message)
+
         use_notification = priority or (self.config.get(CONF_TEXT_NOTIFICATIONS, True) and bool(message) and h.check_notify(data.get("notify")) and location_ok)
-        use_persistent = priority or (self.config.get(CONF_SCREEN_NOTIFICATIONS, True) and bool(message) and not h.check_bool(data.get("no_show")))
+        use_persistent = not companion_cmd and (priority or (self.config.get(CONF_SCREEN_NOTIFICATIONS, True) and bool(message) and not h.check_bool(data.get("no_show"))))
         use_speech = self.config.get(CONF_SPEECH_NOTIFICATIONS, True) and not dnd and (speech_location_ok or guest)
         use_phone = priority or (self.config.get(CONF_PHONE_NOTIFICATIONS, False) and bool(message) and not dnd and h.check_bool(data.get("phone", False)))
 
@@ -1049,7 +1053,7 @@ class NotifierHub:
         self.set_debug("OK", {})
         try:
             if use_notification and notify_services:
-                if any(self._is_mobile_notify_service(service) for service in notify_services):
+                if not raw_mobile and any(self._is_mobile_notify_service(service) for service in notify_services):
                     self._prepare_confirmation(data, notify_services)
             if use_persistent:
                 await self.notification_manager.send_persistent(data)

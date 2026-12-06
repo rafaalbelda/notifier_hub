@@ -23,7 +23,7 @@ This document tracks feature requests, suggestions, and architectural improvemen
   - Optional time-of-day contextual greetings (morning, afternoon, evening).
 
 ## 4. Media Snapshot and Resume
-- [ ] **Player State Snapshot & Restore**:
+- [x] **Player State Snapshot & Restore**:
   - Before sending a TTS announcement or playing media, snapshot the target `media_player` state (current source, media track / URL, content type, app, playback state `playing`/`paused`, and volume).
   - Automatically resume playback of previous media after TTS has completed, rather than solely restoring the volume level.
   - Provide fallback / timeout handling if HA or speaker integrations do not cleanly report track completion.

@@ -534,6 +534,19 @@ data:
   google: true
 ```
 
+### Snapshot y reanudación de reproducción previa (`resume: true`)
+
+```yaml
+action: notifier_hub.send
+data:
+  message: "La cena está lista."
+  notify: false
+  google:
+    media_player: media_player.nest_cocina
+    volume: 0.5
+    resume: true
+```
+
 ### Reproductor, servicio/entidad TTS, idioma y volumen personalizados
 
 ```yaml

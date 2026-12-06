@@ -50,6 +50,7 @@ from .const import (
     CONF_PHONE_NOTIFICATIONS,
     CONF_PRIORITY_MESSAGE,
     CONF_PRIORITY_MESSAGE_ENTITY,
+    CONF_RESUME_MEDIA,
     CONF_SCREEN_NOTIFICATIONS,
     CONF_SPEECH_HOME_ONLY,
     CONF_SPEECH_NOTIFICATIONS,
@@ -114,6 +115,7 @@ CONFIG_SCHEMA = vol.Schema(
                 vol.Optional(CONF_SCREEN_NOTIFICATIONS, default=True): cv.boolean,
                 vol.Optional(CONF_SPEECH_NOTIFICATIONS, default=True): cv.boolean,
                 vol.Optional(CONF_SPEECH_HOME_ONLY, default=False): cv.boolean,
+                vol.Optional(CONF_RESUME_MEDIA, default=False): cv.boolean,
                 vol.Optional(CONF_ALEXA_NOTIFICATIONS, default=True): cv.boolean,
                 vol.Optional(CONF_GOOGLE_NOTIFICATIONS, default=True): cv.boolean,
                 vol.Optional(CONF_PHONE_NOTIFICATIONS, default=False): cv.boolean,
@@ -148,6 +150,7 @@ SEND_SCHEMA = vol.Schema(
         vol.Optional("location", default=""): cv.string,
         vol.Optional("alexa", default=False): object,
         vol.Optional("google", default=False): object,
+        vol.Optional("resume"): object,
         vol.Optional("phone", default=False): object,
         vol.Optional("called_number", default=""): cv.string,
         vol.Optional("target", default=""): object,
@@ -194,6 +197,7 @@ SET_CONFIG_FIELDS: dict[Any, Any] = {
     vol.Optional(CONF_SCREEN_NOTIFICATIONS): cv.boolean,
     vol.Optional(CONF_SPEECH_NOTIFICATIONS): cv.boolean,
     vol.Optional(CONF_SPEECH_HOME_ONLY): cv.boolean,
+    vol.Optional(CONF_RESUME_MEDIA): cv.boolean,
     vol.Optional(CONF_ALEXA_NOTIFICATIONS): cv.boolean,
     vol.Optional(CONF_GOOGLE_NOTIFICATIONS): cv.boolean,
     vol.Optional(CONF_PHONE_NOTIFICATIONS): cv.boolean,
@@ -325,6 +329,7 @@ class NotifierHub:
         data.setdefault(CONF_SCREEN_NOTIFICATIONS, True)
         data.setdefault(CONF_SPEECH_NOTIFICATIONS, True)
         data.setdefault(CONF_SPEECH_HOME_ONLY, False)
+        data.setdefault(CONF_RESUME_MEDIA, False)
         data.setdefault(CONF_ALEXA_NOTIFICATIONS, True)
         data.setdefault(CONF_GOOGLE_NOTIFICATIONS, True)
         data.setdefault(CONF_PHONE_NOTIFICATIONS, False)

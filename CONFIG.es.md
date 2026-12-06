@@ -68,6 +68,7 @@ Orden de resolución efectivo: valores por defecto internos → `entry.data` (co
 |---|---|---|---|---|
 | `speech_notifications` | `boolean` | `true` | UI, Switch, `set_config`, YAML | Interruptor maestro para todos los canales de voz/TTS (Alexa y Google). |
 | `speech_home_only` | `boolean` | `false` | UI, Switch, `set_config`, YAML | Añade un requisito implícito de `location: home` a los canales de voz cuando está activo (salvo si `guest_mode` o `priority` están activos). |
+| `resume_media` | `boolean` | `false` | UI, `set_config`, YAML | Captura el estado previo de los `media_player` antes del TTS/`play_media` e intenta reanudar la reproducción tras restaurar el volumen. |
 | `default_language` | `string` | `"es-ES"` | UI, `set_config`, YAML | Idioma/locale por defecto para TTS, SSML y llamadas telefónicas (p. ej. `es-ES`, `en-US`, `pt-BR`). |
 | `default_volume` | `float` (`0.0–1.0`) | `0.30` | UI, `set_config`, YAML | Volumen TTS de respaldo cuando Auto Volume está desactivado y no se indica `volume` en el mensaje. |
 | `tts_wait_time` | `float` (`0.0–60.0`) | `3.0` | UI, `set_config`, YAML | Margen adicional (segundos) sumado a la duración estimada del habla antes de restaurar el volumen. |

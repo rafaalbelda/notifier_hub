@@ -177,6 +177,7 @@
           "screen_notifications": "Notificações persistentes",
           "speech_notifications": "Notificações de voz",
           "speech_home_only": "Voz somente quando há alguém em casa",
+              "resume_media": "Retomar reprodução de mídia anterior",
           "ha_event_notifications": "Notificações de eventos do Home Assistant",
           "auto_volume_section": "Volume Automático",
           "auto_volume": "Volume automático",
@@ -211,6 +212,7 @@
           "screen_notifications": "Permite notificações persistentes no Home Assistant.",
           "speech_notifications": "Permite notificações de voz via Alexa ou Google.",
           "speech_home_only": "Quando ativado, mensagens de voz sem localização explícita só tocam quando há alguém em casa.",
+              "resume_media": "Quando ativado, tenta restaurar e retomar a reprodução anterior nos players após anúncios TTS ou de mídia.",
           "ha_event_notifications": "Envia notificações para início, parada, reinício e eventos relacionados do Home Assistant.",
           "auto_volume_section": "Configuração automática de volume por período do dia.",
           "auto_volume": "Ajusta automaticamente o volume do TTS com base no período do dia atual.",
@@ -260,6 +262,7 @@
             "data": {
               "speech_notifications": "Notificações de voz",
               "speech_home_only": "Voz somente quando há alguém em casa",
+              "resume_media": "Retomar reprodução de mídia anterior",
               "default_language": "Idioma padrão",
               "default_volume": "Volume padrão",
               "tts_wait_time": "Tempo de espera do TTS"
@@ -267,6 +270,7 @@
             "data_description": {
               "speech_notifications": "Permite notificações de voz via Alexa ou Google.",
               "speech_home_only": "Quando ativado, mensagens de voz sem localização explícita só tocam quando há alguém em casa.",
+              "resume_media": "Quando ativado, tenta restaurar e retomar a reprodução anterior nos players após anúncios TTS ou de mídia.",
               "default_language": "Código de idioma usado quando uma mensagem não especifica nenhum.",
               "default_volume": "Volume padrão usado nos anúncios de voz.",
               "tts_wait_time": "Tempo de espera extra adicionado ao estimar quanto tempo a reprodução da fala leva."
@@ -357,6 +361,7 @@
           "screen_notifications": "Notificações persistentes",
           "speech_notifications": "Notificações de voz",
           "speech_home_only": "Voz somente quando há alguém em casa",
+              "resume_media": "Retomar reprodução de mídia anterior",
           "ha_event_notifications": "Notificações de eventos do Home Assistant",
           "auto_volume_section": "Volume Automático",
           "auto_volume": "Volume automático",
@@ -391,6 +396,7 @@
           "screen_notifications": "Permite notificações persistentes no Home Assistant.",
           "speech_notifications": "Permite notificações de voz via Alexa ou Google.",
           "speech_home_only": "Quando ativado, mensagens de voz sem localização explícita só tocam quando há alguém em casa.",
+              "resume_media": "Quando ativado, tenta restaurar e retomar a reprodução anterior nos players após anúncios TTS ou de mídia.",
           "ha_event_notifications": "Envia notificações para início, parada, reinício e eventos relacionados do Home Assistant.",
           "auto_volume_section": "Configuração automática de volume por período do dia.",
           "auto_volume": "Ajusta automaticamente o volume do TTS com base no período do dia atual.",
@@ -440,6 +446,7 @@
             "data": {
               "speech_notifications": "Notificações de voz",
               "speech_home_only": "Voz somente quando há alguém em casa",
+              "resume_media": "Retomar reprodução de mídia anterior",
               "default_language": "Idioma padrão",
               "default_volume": "Volume padrão",
               "tts_wait_time": "Tempo de espera do TTS"
@@ -447,6 +454,7 @@
             "data_description": {
               "speech_notifications": "Permite notificações de voz via Alexa ou Google.",
               "speech_home_only": "Quando ativado, mensagens de voz sem localização explícita só tocam quando há alguém em casa.",
+              "resume_media": "Quando ativado, tenta restaurar e retomar a reprodução anterior nos players após anúncios TTS ou de mídia.",
               "default_language": "Código de idioma usado quando uma mensagem não especifica nenhum.",
               "default_volume": "Volume padrão usado nos anúncios de voz.",
               "tts_wait_time": "Tempo de espera extra adicionado ao estimar quanto tempo a reprodução da fala leva."

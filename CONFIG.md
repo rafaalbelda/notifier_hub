@@ -68,6 +68,7 @@ Effective resolution order: internal defaults → `entry.data` (initial setup / 
 |---|---|---|---|---|
 | `speech_notifications` | `boolean` | `true` | UI, Switch, `set_config`, YAML | Master toggle for all speech/TTS channels (Alexa and Google). |
 | `speech_home_only` | `boolean` | `false` | UI, Switch, `set_config`, YAML | Adds an implicit `location: home` requirement to speech channels when enabled (unless `guest_mode` or `priority` is active). |
+| `resume_media` | `boolean` | `false` | UI, `set_config`, YAML | Captures target `media_player` playback state before TTS/`play_media` and attempts to resume previous playback after restoring volume. |
 | `default_language` | `string` | `"es-ES"` | UI, `set_config`, YAML | Default locale for TTS, SSML, and phone calls (e.g. `en-US`, `es-ES`, `pt-BR`). |
 | `default_volume` | `float` (`0.0–1.0`) | `0.30` | UI, `set_config`, YAML | Fallback TTS volume when Auto Volume is disabled and no per-message `volume` is specified. |
 | `tts_wait_time` | `float` (`0.0–60.0`) | `3.0` | UI, `set_config`, YAML | Extra buffer (seconds) added to estimated speech duration before restoring player volume. |

@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 
 from . import helpers as h
+from .media_snapshot import MediaPlayerSnapshot, capture_media_snapshots, restore_media_snapshots, should_resume_media
 from .const import (
     CONF_DEFAULT_LANGUAGE,
     CONF_GOOGLE_NOTIFY_SERVICE,
@@ -172,6 +173,8 @@ class GoogleManager:
             await self._call_notify(notify_service, message)
             return
 
+        resume = should_resume_media(google_data, parent_data, self.hub.config)
+
         media_content_id = str(google_data.get("media_content_id", ""))
         if media_content_id:
             if not players:
@@ -184,6 +187,8 @@ class GoogleManager:
                         "players": players,
                         "media_content_id": media_content_id,
                         "media_content_type": google_data.get("media_content_type", "music"),
+                        "wait_time": float(google_data.get("wait_time", self.hub.config.get(CONF_TTS_WAIT_TIME, 3.0))),
+                        "resume": resume,
                     }
                 )
             )
@@ -218,6 +223,7 @@ class GoogleManager:
                     "language": language,
                     "tts_entity": str(google_data.get("tts_entity", google_data.get("engine_id", ""))),
                     "tts_service": tts_service,
+                    "resume": resume,
                 }
             )
         )
@@ -229,9 +235,14 @@ class GoogleManager:
     async def _play_media(self, data: dict[str, Any]) -> None:
         job_id = uuid4().hex
         players = data["players"]
+        resume = bool(data.get("resume", False))
         async with self.hub.acquire_players(players):
             self.hub.start_speak_job("google", job_id, players, data)
+            snapshots: dict[str, MediaPlayerSnapshot] = {}
+            cancelled = False
             try:
+                if resume:
+                    snapshots = capture_media_snapshots(self.hass, players)
                 await self.hass.services.async_call(
                     "media_player",
                     "play_media",
@@ -242,22 +253,32 @@ class GoogleManager:
                     },
                     blocking=False,
                 )
+                wait_time = float(data.get("wait_time", 0.0))
+                if resume and wait_time > 0:
+                    await asyncio.sleep(wait_time)
             except asyncio.CancelledError:
+                cancelled = True
                 raise
             except Exception as err:  # noqa: BLE001
                 _LOGGER.exception("Google Manager media playback error")
                 self.hub.set_debug("Google Manager - Worker Error", {"google_error": str(err)})
             finally:
+                if resume and snapshots and not cancelled:
+                    await restore_media_snapshots(self.hass, self.hub, snapshots, resume=True, restore_volume=True)
                 self.hub.finish_speak_job("google", job_id)
 
     async def _play_tts(self, data: dict[str, Any]) -> None:
         job_id = uuid4().hex
         players = data["players"]
+        resume = bool(data.get("resume", False))
         async with self.hub.acquire_players(players):
             self.hub.start_speak_job("google", job_id, players, data)
             saved_volumes: dict[str, Any] = {}
+            snapshots: dict[str, MediaPlayerSnapshot] = {}
             cancelled = False
             try:
+                if resume:
+                    snapshots = capture_media_snapshots(self.hass, players)
                 for player in players:
                     state = self.hass.states.get(player)
                     if state is not None:
@@ -288,6 +309,8 @@ class GoogleManager:
                                 {"entity_id": player, "volume_level": volume},
                                 blocking=False,
                             )
+                    if resume and snapshots:
+                        await restore_media_snapshots(self.hass, self.hub, snapshots, resume=True, restore_volume=False)
                 self.hub.finish_speak_job("google", job_id)
 
     def _split_service(self, service_name: str) -> tuple[str, str]:

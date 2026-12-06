@@ -10,6 +10,7 @@ from uuid import uuid4
 from homeassistant.core import HomeAssistant
 
 from . import helpers as h
+from .media_snapshot import MediaPlayerSnapshot, capture_media_snapshots, restore_media_snapshots, should_resume_media
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -172,6 +173,8 @@ class AlexaManager:
             )
             return
 
+        resume = should_resume_media(alexa, base_data, self.hub.config)
+
         if media_content_id := alexa.get("media_content_id"):
             h.log_debug(self.hub, _LOGGER, "Alexa scheduling play_media=%s players=%s volume=%s", media_content_id, media_player, volume)
             self._schedule_task(
@@ -182,6 +185,7 @@ class AlexaManager:
                         "media_player": media_player,
                         "volume": volume,
                         "default_volume": default_volume,
+                        "resume": resume,
                     }
                 )
             )
@@ -197,6 +201,7 @@ class AlexaManager:
                         "media_player": media_player,
                         "volume": volume,
                         "default_volume": default_volume,
+                        "resume": resume,
                     }
                 )
             )
@@ -234,11 +239,15 @@ class AlexaManager:
         players = data["media_player"]
         volume = float(data["volume"])
         default_volume = float(data["default_volume"])
+        resume = bool(data.get("resume", False))
         async with self.hub.acquire_players(players):
             self.hub.start_speak_job("alexa", job_id, players, data)
             saved_volumes: dict[str, float] = {}
+            snapshots: dict[str, MediaPlayerSnapshot] = {}
             cancelled = False
             try:
+                if resume:
+                    snapshots = capture_media_snapshots(self.hass, players)
                 saved_volumes = await self._save_and_set_volume(players, volume, default_volume)
                 await self.hass.services.async_call(
                     "media_player",
@@ -264,15 +273,19 @@ class AlexaManager:
             finally:
                 if saved_volumes and not cancelled:
                     await self._restore_volume(saved_volumes)
+                if resume and snapshots and not cancelled:
+                    await restore_media_snapshots(self.hass, self.hub, snapshots, resume=True, restore_volume=False)
                 self.hub.finish_speak_job("alexa", job_id)
 
     async def _play_tts(self, data: dict[str, Any]) -> None:
         job_id = uuid4().hex
         players = data["media_player"]
         volume = float(data["volume"])
+        resume = bool(data.get("resume", False))
         async with self.hub.acquire_players(players):
             self.hub.start_speak_job("alexa", job_id, players, data)
             saved_volumes: dict[str, float] = {}
+            snapshots: dict[str, MediaPlayerSnapshot] = {}
             cancelled = False
             try:
                 if h.check_bool(data.get("auto_volumes", False)):
@@ -283,6 +296,8 @@ class AlexaManager:
                         blocking=False,
                     )
                     return
+                if resume:
+                    snapshots = capture_media_snapshots(self.hass, players)
                 saved_volumes = await self._save_and_set_volume(players, volume, float(data["default_volume"]))
                 msg = str(data.get("message", ""))
                 msg = self._build_ssml(msg, data)
@@ -310,4 +325,6 @@ class AlexaManager:
             finally:
                 if saved_volumes and not cancelled:
                     await self._restore_volume(saved_volumes)
+                if resume and snapshots and not cancelled:
+                    await restore_media_snapshots(self.hass, self.hub, snapshots, resume=True, restore_volume=False)
                 self.hub.finish_speak_job("alexa", job_id)

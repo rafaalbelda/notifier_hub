@@ -179,6 +179,7 @@
           "screen_notifications": "Persistent notifications",
           "speech_notifications": "Speech notifications",
           "speech_home_only": "Speech only when someone is home",
+              "resume_media": "Resume previous media playback",
           "ha_event_notifications": "Home Assistant event notifications",
           "auto_volume_section": "Auto Volume",
           "auto_volume": "Auto volume",
@@ -216,6 +217,7 @@
           "screen_notifications": "Allows persistent notifications in Home Assistant.",
           "speech_notifications": "Allows voice notifications through Alexa or Google.",
           "speech_home_only": "When enabled, voice messages without an explicit location only play when someone is home.",
+              "resume_media": "When enabled, attempts to restore and resume previous media playback on players after TTS or media announcements.",
           "ha_event_notifications": "Sends notifications for Home Assistant start, stop, restart and related events.",
           "auto_volume_section": "Automatic volume configuration by day period.",
           "auto_volume": "Automatically adjusts TTS volume based on the current day period.",
@@ -270,6 +272,7 @@
             "data": {
               "speech_notifications": "Speech notifications",
               "speech_home_only": "Speech only when someone is home",
+              "resume_media": "Resume previous media playback",
               "default_language": "Default language",
               "default_volume": "Default volume",
               "tts_wait_time": "TTS wait time"
@@ -277,6 +280,7 @@
             "data_description": {
               "speech_notifications": "Allows voice notifications through Alexa or Google.",
               "speech_home_only": "When enabled, voice messages without an explicit location only play when someone is home.",
+              "resume_media": "When enabled, attempts to restore and resume previous media playback on players after TTS or media announcements.",
               "default_language": "Language code used when a message does not specify one.",
               "default_volume": "Default volume used for voice announcements.",
               "tts_wait_time": "Extra wait time added while estimating how long speech playback takes."
@@ -371,6 +375,7 @@
           "screen_notifications": "Persistent notifications",
           "speech_notifications": "Speech notifications",
           "speech_home_only": "Speech only when someone is home",
+              "resume_media": "Resume previous media playback",
           "ha_event_notifications": "Home Assistant event notifications",
           "auto_volume_section": "Auto Volume",
           "auto_volume": "Auto volume",
@@ -408,6 +413,7 @@
           "screen_notifications": "Allows persistent notifications in Home Assistant.",
           "speech_notifications": "Allows voice notifications through Alexa or Google.",
           "speech_home_only": "When enabled, voice messages without an explicit location only play when someone is home.",
+              "resume_media": "When enabled, attempts to restore and resume previous media playback on players after TTS or media announcements.",
           "ha_event_notifications": "Sends notifications for Home Assistant start, stop, restart and related events.",
           "auto_volume_section": "Automatic volume configuration by day period.",
           "auto_volume": "Automatically adjusts TTS volume based on the current day period.",
@@ -462,6 +468,7 @@
             "data": {
               "speech_notifications": "Speech notifications",
               "speech_home_only": "Speech only when someone is home",
+              "resume_media": "Resume previous media playback",
               "default_language": "Default language",
               "default_volume": "Default volume",
               "tts_wait_time": "TTS wait time"
@@ -469,6 +476,7 @@
             "data_description": {
               "speech_notifications": "Allows voice notifications through Alexa or Google.",
               "speech_home_only": "When enabled, voice messages without an explicit location only play when someone is home.",
+              "resume_media": "When enabled, attempts to restore and resume previous media playback on players after TTS or media announcements.",
               "default_language": "Language code used when a message does not specify one.",
               "default_volume": "Default volume used for voice announcements.",
               "tts_wait_time": "Extra wait time added while estimating how long speech playback takes."

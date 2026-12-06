@@ -59,6 +59,11 @@ send:
       selector:
         object:
       default: false
+    resume:
+      name: Reanudar reproducción previa
+      description: Si es true, intenta restaurar y reanudar la reproducción previa del media_player tras el TTS o play_media (sobrescribe resume_media).
+      selector:
+        boolean:
     phone:
       name: Llamada telefónica
       selector:

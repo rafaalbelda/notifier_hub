@@ -534,6 +534,19 @@ data:
   google: true
 ```
 
+### Snapshot and resume previous playback (`resume: true`)
+
+```yaml
+action: notifier_hub.send
+data:
+  message: "Dinner is ready."
+  notify: false
+  google:
+    media_player: media_player.nest_kitchen
+    volume: 0.5
+    resume: true
+```
+
 ### Custom player, TTS service/entity, language, and volume
 
 ```yaml

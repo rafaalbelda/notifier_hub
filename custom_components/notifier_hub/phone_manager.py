@@ -29,6 +29,9 @@ class PhoneManager:
         )
         if not message:
             return
+        greeting = h.resolve_greeting_for_hub(self.hub, phone_data, data, language=language)
+        if greeting:
+            message = h.prepend_greeting(message, greeting)
         called_number = str(data.get("called_number") or self.hub.config.get("called_number", ""))
         if not called_number:
             return

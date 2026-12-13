@@ -25,6 +25,16 @@ send:
       selector:
         boolean:
       default: true
+    greeting:
+      name: Saludo previo para voz
+      description: true/false para activar o desactivar el saludo aleatorio/contextual en voz, o un texto concreto para forzar ese saludo.
+      selector:
+        object:
+    greeting_pool:
+      name: Pool de saludos
+      description: Lista de saludos o diccionario por franja horaria (morning, afternoon, evening) para elegir un saludo aleatorio.
+      selector:
+        object:
     notify:
       name: Servicios notify
       description: Lista o cadena separada por comas. Usa true/on para los servicios por defecto.

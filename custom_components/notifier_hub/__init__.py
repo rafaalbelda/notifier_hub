@@ -37,6 +37,9 @@ from .const import (
     CONF_PERSONS,
     CONF_ALEXA_NOTIFICATIONS,
     CONF_GOOGLE_NOTIFICATIONS,
+    CONF_GREETING_CONTEXTUAL,
+    CONF_GREETING_ENABLED,
+    CONF_GREETING_POOL,
     CONF_HA_EVENT_NOTIFICATIONS,
     CONF_HA_EVENT_NOTIFY_SERVICES,
     CONF_AUTO_VOLUME,
@@ -116,6 +119,9 @@ CONFIG_SCHEMA = vol.Schema(
                 vol.Optional(CONF_SPEECH_NOTIFICATIONS, default=True): cv.boolean,
                 vol.Optional(CONF_SPEECH_HOME_ONLY, default=False): cv.boolean,
                 vol.Optional(CONF_RESUME_MEDIA, default=False): cv.boolean,
+                vol.Optional(CONF_GREETING_ENABLED, default=False): cv.boolean,
+                vol.Optional(CONF_GREETING_CONTEXTUAL, default=True): cv.boolean,
+                vol.Optional(CONF_GREETING_POOL, default=None): object,
                 vol.Optional(CONF_ALEXA_NOTIFICATIONS, default=True): cv.boolean,
                 vol.Optional(CONF_GOOGLE_NOTIFICATIONS, default=True): cv.boolean,
                 vol.Optional(CONF_PHONE_NOTIFICATIONS, default=False): cv.boolean,
@@ -144,6 +150,8 @@ SEND_SCHEMA = vol.Schema(
         vol.Optional("message_tts", default=""): cv.string,
         vol.Optional("voice_clean"): object,
         vol.Optional("voice_substitutions"): object,
+        vol.Optional("greeting"): object,
+        vol.Optional("greeting_pool"): object,
         vol.Optional("notify", default=True): object,
         vol.Optional("no_show", default=False): object,
         vol.Optional("priority", default=False): object,
@@ -198,6 +206,9 @@ SET_CONFIG_FIELDS: dict[Any, Any] = {
     vol.Optional(CONF_SPEECH_NOTIFICATIONS): cv.boolean,
     vol.Optional(CONF_SPEECH_HOME_ONLY): cv.boolean,
     vol.Optional(CONF_RESUME_MEDIA): cv.boolean,
+    vol.Optional(CONF_GREETING_ENABLED): cv.boolean,
+    vol.Optional(CONF_GREETING_CONTEXTUAL): cv.boolean,
+    vol.Optional(CONF_GREETING_POOL): object,
     vol.Optional(CONF_ALEXA_NOTIFICATIONS): cv.boolean,
     vol.Optional(CONF_GOOGLE_NOTIFICATIONS): cv.boolean,
     vol.Optional(CONF_PHONE_NOTIFICATIONS): cv.boolean,
@@ -310,6 +321,7 @@ class NotifierHub:
         self._remove_confirmation_listener = None
         self._confirmation_timeouts: dict[str, Any] = {}
         self._confirmations: dict[str, dict[str, Any]] = {}
+        self._last_greeting: str | None = None
 
     def _merged_config(self) -> dict[str, Any]:
         data = dict(self.entry.data)
@@ -330,6 +342,8 @@ class NotifierHub:
         data.setdefault(CONF_SPEECH_NOTIFICATIONS, True)
         data.setdefault(CONF_SPEECH_HOME_ONLY, False)
         data.setdefault(CONF_RESUME_MEDIA, False)
+        data.setdefault(CONF_GREETING_ENABLED, False)
+        data.setdefault(CONF_GREETING_CONTEXTUAL, True)
         data.setdefault(CONF_ALEXA_NOTIFICATIONS, True)
         data.setdefault(CONF_GOOGLE_NOTIFICATIONS, True)
         data.setdefault(CONF_PHONE_NOTIFICATIONS, False)
@@ -1064,6 +1078,10 @@ class NotifierHub:
                 await self.notification_manager.send_persistent(data)
             if use_notification and notify_services:
                 await self.notification_manager.send_notify(data, notify_services)
+            default_lang = str(self.config.get(CONF_DEFAULT_LANGUAGE, DEFAULT_LANGUAGE))
+            shared_greeting = h.resolve_greeting_for_hub(self, None, data, language=default_lang)
+            if shared_greeting:
+                data["_shared_greeting"] = (default_lang, shared_greeting)
             if use_phone:
                 await self.phone_manager.send_voice_call(data)
             alexa = data.get("alexa", False)

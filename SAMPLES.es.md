@@ -399,6 +399,42 @@ data:
   alexa: true
 ```
 
+### Saludos aleatorios y contextuales (`greeting`, `greeting_pool`)
+
+```yaml
+action: notifier_hub.send
+data:
+  message: "La cena está lista."
+  notify: false
+  greeting: true
+  greeting_pool:
+    morning: ["Buenos días", "Hola, buenos días"]
+    afternoon: ["Buenas tardes", "Atención"]
+    evening: ["Buenas noches", "Disculpa la molestia"]
+  alexa: true
+  google: true
+```
+
+Forzar un saludo concreto o suprimir el saludo global en un mensaje:
+
+```yaml
+action: notifier_hub.send
+data:
+  message: "Fuga de agua detectada."
+  notify: false
+  greeting: "Atención"
+  alexa: true
+```
+
+```yaml
+action: notifier_hub.send
+data:
+  message: "Recordatorio sin saludo previo."
+  notify: false
+  greeting: false
+  google: true
+```
+
 ---
 
 ## Notificaciones en Alexa

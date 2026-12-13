@@ -22,6 +22,8 @@ from .const import (
     CONF_ALEXA_NOTIFICATIONS,
     CONF_GOOGLE_NOTIFICATIONS,
     CONF_PHONE_NOTIFICATIONS,
+    CONF_GREETING_CONTEXTUAL,
+    CONF_GREETING_ENABLED,
     CONF_RESUME_MEDIA,
     CONF_SCREEN_NOTIFICATIONS,
     CONF_SPEECH_HOME_ONLY,
@@ -263,6 +265,14 @@ def _schema(hass, defaults: dict[str, Any] | None = None):
                         vol.Optional(
                             CONF_RESUME_MEDIA,
                             default=default(CONF_RESUME_MEDIA, False),
+                        ): selector.BooleanSelector(),
+                        vol.Optional(
+                            CONF_GREETING_ENABLED,
+                            default=default(CONF_GREETING_ENABLED, False),
+                        ): selector.BooleanSelector(),
+                        vol.Optional(
+                            CONF_GREETING_CONTEXTUAL,
+                            default=default(CONF_GREETING_CONTEXTUAL, True),
                         ): selector.BooleanSelector(),
                         vol.Optional(CONF_DEFAULT_LANGUAGE, default=default(CONF_DEFAULT_LANGUAGE, DEFAULT_LANGUAGE)): str,
                         vol.Optional(CONF_DEFAULT_VOLUME, default=default(CONF_DEFAULT_VOLUME, DEFAULT_VOLUME)): vol.Coerce(float),

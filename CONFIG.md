@@ -69,6 +69,9 @@ Effective resolution order: internal defaults → `entry.data` (initial setup / 
 | `speech_notifications` | `boolean` | `true` | UI, Switch, `set_config`, YAML | Master toggle for all speech/TTS channels (Alexa and Google). |
 | `speech_home_only` | `boolean` | `false` | UI, Switch, `set_config`, YAML | Adds an implicit `location: home` requirement to speech channels when enabled (unless `guest_mode` or `priority` is active). |
 | `resume_media` | `boolean` | `false` | UI, `set_config`, YAML | Captures target `media_player` playback state before TTS/`play_media` and attempts to resume previous playback after restoring volume. |
+| `greeting_enabled` | `boolean` | `false` | UI, Switch, `set_config`, YAML | Enables randomized/contextual greeting prefixes on voice/TTS channels (Alexa, Google, Phone). |
+| `greeting_contextual` | `boolean` | `true` | UI, `set_config`, YAML | Selects `morning` (`early_morning`/`morning`), `afternoon` (`afternoon`), or `evening` (`evening`/`night`/`late_night`) greetings based on the current Auto Volume period (`day_period_key`). When `false`, uses `generic`. |
+| `greeting_pool` | `list` / `dict` | `None` | `set_config`, YAML | Custom list of greeting phrases (`["Hello", "Attention"]`) or time-of-day map (`{"morning": [...], "afternoon": [...], "evening": [...]}`). When `None`, uses built-in multilingual defaults (`es`, `en`, `pt`, `pt-BR`). Can also be overridden per message via `greeting` / `greeting_pool`. |
 | `default_language` | `string` | `"es-ES"` | UI, `set_config`, YAML | Default locale for TTS, SSML, and phone calls (e.g. `en-US`, `es-ES`, `pt-BR`). |
 | `default_volume` | `float` (`0.0–1.0`) | `0.30` | UI, `set_config`, YAML | Fallback TTS volume when Auto Volume is disabled and no per-message `volume` is specified. |
 | `tts_wait_time` | `float` (`0.0–60.0`) | `3.0` | UI, `set_config`, YAML | Extra buffer (seconds) added to estimated speech duration before restoring player volume. |
@@ -161,6 +164,12 @@ data:
     night_dnd: true
     auto_volume_night_time: "22:30:00"
     auto_volume_night_volume: 15
+    greeting_enabled: true
+    greeting_contextual: true
+    greeting_pool:
+      morning: ["Good morning", "Morning"]
+      afternoon: ["Good afternoon", "Hey there"]
+      evening: ["Good evening", "Excuse me"]
 ```
 
 ### `configuration.yaml` (initial import)
@@ -183,4 +192,16 @@ notifier_hub:
   tts_wait_time: 3.0
   auto_volume: true
   night_dnd: true
+  greeting_enabled: true
+  greeting_contextual: true
+  greeting_pool:
+    morning:
+      - "Good morning"
+      - "Hey there, good morning"
+    afternoon:
+      - "Good afternoon"
+      - "Attention"
+    evening:
+      - "Good evening"
+      - "Excuse me"
 ```

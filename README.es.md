@@ -300,6 +300,14 @@ Cuando esta activo, Alexa y Google/Cast asumen `location: home` si una accion no
 
 Un `location` explicito en el mensaje tiene prioridad. Por ejemplo, `location: oficina` sigue comprobando `oficina`.
 
+### Saludos aleatorios y contextuales en voz
+
+Activa `greeting_enabled` en las opciones de Voz de la integración, mediante `switch.notifier_hub_greetings` o por mensaje (`greeting: true`). Los saludos se resuelven en este orden:
+
+1. **Por mensaje (`notifier_hub.send`)**: `greeting` (`true`, `false` o un texto fijo como `"Atención"`) y `greeting_pool` (en raíz o dentro de `alexa:`, `google:`, `phone:`).
+2. **Pool global personalizado (`greeting_pool`)**: configurado en `configuration.yaml` o con `notifier_hub.set_config` como lista o diccionario por franja (`morning`, `afternoon`, `evening`).
+3. **Valores por defecto integrados**: pools multiidioma (`es`, `en`, `pt`, `pt-BR`) seleccionados según idioma y `day_period_key` (cuando `greeting_contextual` está activo).
+
 Este filtro solo afecta a voz. No filtra notificaciones de texto, persistentes ni llamadas telefonicas.
 
 ### No molestar
@@ -819,6 +827,7 @@ Notifier Hub crea interruptores que puedes usar desde la UI, el dashboard o auto
 | `switch.notifier_hub_screen_notifications` | `screen_notifications` | Notificaciones persistentes. |
 | `switch.notifier_hub_speech_notifications` | `speech_notifications` | Interruptor maestro de voz. |
 | `switch.notifier_hub_speech_home_only` | `speech_home_only` | Si una accion no incluye `location`, permite voz solo cuando alguien esta en `home`. |
+| `switch.notifier_hub_greetings` | `greeting_enabled` | Antepone saludos aleatorios/contextuales a las notificaciones de voz. |
 | `switch.notifier_hub_alexa_notifications` | `alexa_notifications` | Alexa TTS, announce y push. |
 | `switch.notifier_hub_google_notifications` | `google_notifications` | Google/Cast TTS o notify. |
 | `switch.notifier_hub_phone_notifications` | `phone_notifications` | Llamadas telefonicas. |

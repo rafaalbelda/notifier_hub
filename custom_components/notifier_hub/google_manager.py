@@ -200,6 +200,10 @@ class GoogleManager:
             self.hub.set_debug("Google Manager - players not found", {"google_error": "No media_player configured"})
             return
 
+        greeting = h.resolve_greeting_for_hub(self.hub, google_data, parent_data, language=language)
+        if greeting:
+            message = h.prepend_greeting(message, greeting)
+
         tts_service = str(
             google_data.get(
                 "tts_service",

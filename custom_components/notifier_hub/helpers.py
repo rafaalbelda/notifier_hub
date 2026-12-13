@@ -1,8 +1,18 @@
 from __future__ import annotations
 
+from datetime import datetime
 import logging
+import random
 import re
 from typing import Any
+
+from .const import (
+    CONF_GREETING_CONTEXTUAL,
+    CONF_GREETING_ENABLED,
+    CONF_GREETING_POOL,
+    DEFAULT_GREETING_POOLS,
+    normalize_locale,
+)
 
 TRUE_VALUES = {"true", "on", "yes", "1"}
 FALSE_VALUES = {"false", "off", "no", "0"}
@@ -264,3 +274,159 @@ def log_debug(hub: Any, logger: logging.Logger, message: str, *args: Any) -> Non
         logger.debug(message, *args)
     elif hub is not None and getattr(hub, "config", {}).get("debug", False):
         logger.info("[DEBUG] " + message, *args)
+
+
+_GREETING_PERIOD_MAP = {
+    "early_morning": "morning",
+    "morning": "morning",
+    "afternoon": "afternoon",
+    "evening": "evening",
+    "night": "evening",
+    "late_night": "evening",
+}
+_RE_SPEAK_OPEN = re.compile(r"^\s*<speak\b[^>]*>", re.I)
+
+
+def greeting_period_from_day_period(day_period_key: str = "") -> str:
+    """Map an Auto Volume day_period_key (or current hour) to morning/afternoon/evening."""
+    key = str(day_period_key or "").strip().lower()
+    if key in _GREETING_PERIOD_MAP:
+        return _GREETING_PERIOD_MAP[key]
+    hour = datetime.now().hour
+    if hour < 12:
+        return "morning"
+    if hour < 18:
+        return "afternoon"
+    return "evening"
+
+
+def _default_greeting_pool(language: str, bucket: str) -> list[str]:
+    normalized = normalize_locale(language or "es-ES")
+    pool_map = DEFAULT_GREETING_POOLS.get(normalized)
+    if pool_map is None and normalized:
+        pool_map = DEFAULT_GREETING_POOLS.get(normalized.split("-", 1)[0])
+    if pool_map is None:
+        pool_map = DEFAULT_GREETING_POOLS["en"]
+    return list(pool_map.get(bucket) or pool_map.get("generic") or [])
+
+
+def _extract_greeting_candidates(pool_raw: Any, bucket: str, *, language: str, contextual: bool) -> list[str]:
+    effective_bucket = bucket if contextual else "generic"
+    if isinstance(pool_raw, dict):
+        selected = (
+            pool_raw.get(effective_bucket)
+            or pool_raw.get("default")
+            or pool_raw.get("generic")
+        )
+        if selected is None:
+            for value in pool_raw.values():
+                if value:
+                    selected = value
+                    break
+        candidates = return_list(selected)
+    elif pool_raw is not None and pool_raw != "":
+        candidates = return_list(pool_raw)
+    else:
+        candidates = _default_greeting_pool(language, effective_bucket)
+    return [str(item).strip() for item in candidates if str(item).strip()]
+
+
+def resolve_greeting(
+    channel_data: dict[str, Any] | None,
+    base_data: dict[str, Any],
+    *,
+    config: dict[str, Any] | None = None,
+    language: str = "es-ES",
+    day_period_key: str = "",
+    last_greeting: str | None = None,
+) -> str:
+    """Resolve an optional greeting phrase for voice/TTS channels."""
+    ch = channel_data if isinstance(channel_data, dict) else {}
+    cfg = config if isinstance(config, dict) else {}
+
+    if "greeting" in ch:
+        raw_greeting = ch.get("greeting")
+    elif "greeting" in base_data:
+        raw_greeting = base_data.get("greeting")
+    else:
+        raw_greeting = cfg.get(CONF_GREETING_ENABLED, False)
+
+    if raw_greeting is None or raw_greeting is False:
+        return ""
+    if isinstance(raw_greeting, str):
+        stripped = raw_greeting.strip()
+        lowered = stripped.lower()
+        if not stripped or lowered in FALSE_VALUES:
+            return ""
+        if lowered not in TRUE_VALUES:
+            return stripped
+    elif not check_bool(raw_greeting):
+        return ""
+
+    if "greeting_pool" in ch and ch.get("greeting_pool") is not None:
+        pool_raw = ch.get("greeting_pool")
+    elif "greeting_pool" in base_data and base_data.get("greeting_pool") is not None:
+        pool_raw = base_data.get("greeting_pool")
+    else:
+        pool_raw = cfg.get(CONF_GREETING_POOL)
+
+    contextual = check_bool(cfg.get(CONF_GREETING_CONTEXTUAL, True))
+    bucket = greeting_period_from_day_period(day_period_key)
+    candidates = _extract_greeting_candidates(pool_raw, bucket, language=language, contextual=contextual)
+    if not candidates:
+        return ""
+
+    if len(candidates) > 1 and last_greeting in candidates:
+        candidates = [item for item in candidates if item != last_greeting]
+    return random.choice(candidates)
+
+
+def resolve_greeting_for_hub(
+    hub: Any,
+    channel_data: dict[str, Any] | None,
+    base_data: dict[str, Any],
+    *,
+    language: str,
+) -> str:
+    """Resolve a greeting via hub state, reusing dispatch-level greeting when no channel override exists."""
+    ch = channel_data if isinstance(channel_data, dict) else {}
+    shared = base_data.get("_shared_greeting")
+    has_channel_override = (
+        "greeting" in ch
+        or ("greeting_pool" in ch and ch.get("greeting_pool") is not None)
+    )
+    if (
+        isinstance(shared, tuple)
+        and len(shared) == 2
+        and not has_channel_override
+        and normalize_locale(language) == normalize_locale(str(shared[0]))
+    ):
+        return str(shared[1])
+
+    config = getattr(hub, "config", {}) or {}
+    state = getattr(hub, "state", {}) or {}
+    last_greeting = getattr(hub, "_last_greeting", None)
+    greeting = resolve_greeting(
+        ch,
+        base_data,
+        config=config,
+        language=language,
+        day_period_key=str(state.get("day_period_key", "")),
+        last_greeting=last_greeting,
+    )
+    if greeting and hub is not None:
+        hub._last_greeting = greeting
+    return greeting
+
+
+def prepend_greeting(message: str, greeting: str) -> str:
+    """Prepend a greeting cleanly to a plain or SSML-wrapped voice message."""
+    clean_greeting = str(greeting or "").strip()
+    if not clean_greeting or not message:
+        return message
+    prefix = clean_greeting if clean_greeting[-1] in ".!?,:;" else f"{clean_greeting}."
+    if match := _RE_SPEAK_OPEN.match(message):
+        head = message[: match.end()]
+        tail = message[match.end() :].lstrip()
+        return f"{head}{prefix} {tail}" if tail else f"{head}{prefix}"
+    return f"{prefix} {message}"

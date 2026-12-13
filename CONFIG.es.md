@@ -69,6 +69,9 @@ Orden de resolución efectivo: valores por defecto internos → `entry.data` (co
 | `speech_notifications` | `boolean` | `true` | UI, Switch, `set_config`, YAML | Interruptor maestro para todos los canales de voz/TTS (Alexa y Google). |
 | `speech_home_only` | `boolean` | `false` | UI, Switch, `set_config`, YAML | Añade un requisito implícito de `location: home` a los canales de voz cuando está activo (salvo si `guest_mode` o `priority` están activos). |
 | `resume_media` | `boolean` | `false` | UI, `set_config`, YAML | Captura el estado previo de los `media_player` antes del TTS/`play_media` e intenta reanudar la reproducción tras restaurar el volumen. |
+| `greeting_enabled` | `boolean` | `false` | UI, Switch, `set_config`, YAML | Activa saludos aleatorios/contextuales al inicio de los mensajes de voz/TTS (Alexa, Google, teléfono). |
+| `greeting_contextual` | `boolean` | `true` | UI, `set_config`, YAML | Selecciona saludos de `morning` (`early_morning`/`morning`), `afternoon` (`afternoon`) o `evening` (`evening`/`night`/`late_night`) según la franja horaria actual de Auto Volume (`day_period_key`). Si es `false`, usa `generic`. |
+| `greeting_pool` | `list` / `dict` | `None` | `set_config`, YAML | Lista personalizada de saludos (`["Hola", "Atención"]`) o mapa por franja (`{"morning": [...], "afternoon": [...], "evening": [...]}`). Si es `None`, usa los pools integrados multiidioma (`es`, `en`, `pt`, `pt-BR`). También puede sobrescribirse por mensaje con `greeting` / `greeting_pool`. |
 | `default_language` | `string` | `"es-ES"` | UI, `set_config`, YAML | Idioma/locale por defecto para TTS, SSML y llamadas telefónicas (p. ej. `es-ES`, `en-US`, `pt-BR`). |
 | `default_volume` | `float` (`0.0–1.0`) | `0.30` | UI, `set_config`, YAML | Volumen TTS de respaldo cuando Auto Volume está desactivado y no se indica `volume` en el mensaje. |
 | `tts_wait_time` | `float` (`0.0–60.0`) | `3.0` | UI, `set_config`, YAML | Margen adicional (segundos) sumado a la duración estimada del habla antes de restaurar el volumen. |
@@ -161,6 +164,12 @@ data:
     night_dnd: true
     auto_volume_night_time: "22:30:00"
     auto_volume_night_volume: 15
+    greeting_enabled: true
+    greeting_contextual: true
+    greeting_pool:
+      morning: ["Buenos días", "Hola, buenos días"]
+      afternoon: ["Buenas tardes", "Atención"]
+      evening: ["Buenas noches", "Disculpa la molestia"]
 ```
 
 ### `configuration.yaml` (importación inicial)
@@ -183,4 +192,16 @@ notifier_hub:
   tts_wait_time: 3.0
   auto_volume: true
   night_dnd: true
+  greeting_enabled: true
+  greeting_contextual: true
+  greeting_pool:
+    morning:
+      - "Buenos días"
+      - "Hola, buenos días"
+    afternoon:
+      - "Buenas tardes"
+      - "Atención"
+    evening:
+      - "Buenas noches"
+      - "Disculpa la molestia"
 ```

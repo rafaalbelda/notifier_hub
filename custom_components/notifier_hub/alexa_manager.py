@@ -192,6 +192,9 @@ class AlexaManager:
             return
 
         if message:
+            greeting = h.resolve_greeting_for_hub(self.hub, alexa, base_data, language=language)
+            if greeting:
+                message = h.prepend_greeting(message, greeting)
             h.log_debug(self.hub, _LOGGER, "Alexa scheduling TTS players=%s volume=%s type=%s", media_player, volume, alexa.get("type", "tts"))
             self._schedule_task(
                 self._play_tts(

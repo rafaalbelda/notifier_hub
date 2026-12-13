@@ -308,6 +308,14 @@ When enabled, Alexa and Google/Cast assume `location: home` if an action does no
 
 An explicit `location` in the message has priority. For example, `location: office` still checks for `office`.
 
+### Randomized & contextual voice greetings
+
+Enable `greeting_enabled` in the Voice UI options, via `switch.notifier_hub_greetings`, or per message (`greeting: true`). Greeting phrases are resolved in this order:
+
+1. **Per message (`notifier_hub.send`)**: `greeting` (`true`, `false`, or a fixed string like `"Attention"`) and `greeting_pool` (at root or inside `alexa:`, `google:`, `phone:`).
+2. **Global custom pool (`greeting_pool`)**: configured via `configuration.yaml` or `notifier_hub.set_config` as a list or a time-of-day map (`morning`, `afternoon`, `evening`).
+3. **Built-in defaults**: multilingual pools (`es`, `en`, `pt`, `pt-BR`) selected by language and `day_period_key` (when `greeting_contextual` is enabled).
+
 This filter only affects speech. It does not filter text notifications, persistent notifications, or phone calls.
 
 ### Do not disturb
@@ -800,6 +808,7 @@ Notifier Hub creates switches that can be used from the UI, dashboard, or automa
 | `switch.notifier_hub_screen_notifications` | `screen_notifications` | Persistent notifications. |
 | `switch.notifier_hub_speech_notifications` | `speech_notifications` | Master speech switch. |
 | `switch.notifier_hub_speech_home_only` | `speech_home_only` | If an action does not include `location`, allow speech only when someone is `home`. |
+| `switch.notifier_hub_greetings` | `greeting_enabled` | Prepends randomized/contextual greetings to voice notifications. |
 | `switch.notifier_hub_alexa_notifications` | `alexa_notifications` | Alexa TTS, announce, and push. |
 | `switch.notifier_hub_google_notifications` | `google_notifications` | Google/Cast TTS or notify. |
 | `switch.notifier_hub_phone_notifications` | `phone_notifications` | Phone calls. |

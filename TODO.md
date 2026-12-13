@@ -17,7 +17,7 @@ This document tracks feature requests, suggestions, and architectural improvemen
   - Implement sequential playback guarantees across shared targets to avoid cutting off or clipping simultaneous announcements.
 
 ## 3. Randomized Greetings & Humanized Speech
-- [ ] **Greeting / Prefix Pools**:
+- [x] **Greeting / Prefix Pools**:
   - Support configurable pools of randomized greetings or opening phrases (e.g., *"Hey there"*, *"Good morning"*, *"Attention"*, etc.).
   - Allow random phrase injection via service call parameters (e.g., `greeting: true` or `greeting_pool: [ ... ]`) or global configuration.
   - Optional time-of-day contextual greetings (morning, afternoon, evening).

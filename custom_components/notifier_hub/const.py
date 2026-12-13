@@ -19,6 +19,9 @@ CONF_SCREEN_NOTIFICATIONS = "screen_notifications"
 CONF_SPEECH_NOTIFICATIONS = "speech_notifications"
 CONF_SPEECH_HOME_ONLY = "speech_home_only"
 CONF_RESUME_MEDIA = "resume_media"
+CONF_GREETING_ENABLED = "greeting_enabled"
+CONF_GREETING_CONTEXTUAL = "greeting_contextual"
+CONF_GREETING_POOL = "greeting_pool"
 CONF_ALEXA_NOTIFICATIONS = "alexa_notifications"
 CONF_GOOGLE_NOTIFICATIONS = "google_notifications"
 CONF_PHONE_NOTIFICATIONS = "phone_notifications"
@@ -60,6 +63,33 @@ DEFAULT_VOICE_CLEAN = True
 DEFAULT_GOOGLE_TTS_SERVICE = "google_translate_say"
 DEFAULT_GOOGLE_NOTIFY_SERVICE = "google_assistant"
 DEFAULT_HA_SIP_ADDON = "c7744bff_ha-sip"
+
+DEFAULT_GREETING_POOLS: dict[str, dict[str, list[str]]] = {
+    "es": {
+        "morning": ["Buenos días", "Hola, buenos días", "Muy buenos días"],
+        "afternoon": ["Buenas tardes", "Hola, buenas tardes", "Atención"],
+        "evening": ["Buenas noches", "Hola, buenas noches", "Disculpa la molestia"],
+        "generic": ["Hola", "Atención", "Aviso"],
+    },
+    "en": {
+        "morning": ["Good morning", "Hey there, good morning", "Morning"],
+        "afternoon": ["Good afternoon", "Hey there", "Attention"],
+        "evening": ["Good evening", "Hey there, good evening", "Excuse me"],
+        "generic": ["Hey there", "Hello", "Attention"],
+    },
+    "pt": {
+        "morning": ["Bom dia", "Olá, bom dia", "Muito bom dia"],
+        "afternoon": ["Boa tarde", "Olá, boa tarde", "Atenção"],
+        "evening": ["Boa noite", "Olá, boa noite", "Com licença"],
+        "generic": ["Olá", "Atenção", "Aviso"],
+    },
+    "pt-BR": {
+        "morning": ["Bom dia", "Oi, bom dia", "Muito bom dia"],
+        "afternoon": ["Boa tarde", "Oi, boa tarde", "Atenção"],
+        "evening": ["Boa noite", "Oi, boa noite", "Com licença"],
+        "generic": ["Oi", "Atenção", "Aviso"],
+    },
+}
 
 SERVICE_SEND = "send"
 SERVICE_SET_CONFIG = "set_config"

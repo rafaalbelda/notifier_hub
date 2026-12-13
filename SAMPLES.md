@@ -399,6 +399,42 @@ data:
   alexa: true
 ```
 
+### Randomized & contextual greetings (`greeting`, `greeting_pool`)
+
+```yaml
+action: notifier_hub.send
+data:
+  message: "Dinner is ready."
+  notify: false
+  greeting: true
+  greeting_pool:
+    morning: ["Good morning", "Morning"]
+    afternoon: ["Good afternoon", "Hey there"]
+    evening: ["Good evening", "Excuse me"]
+  alexa: true
+  google: true
+```
+
+Force a fixed greeting or suppress global greetings per message:
+
+```yaml
+action: notifier_hub.send
+data:
+  message: "Water leak detected."
+  notify: false
+  greeting: "Attention"
+  alexa: true
+```
+
+```yaml
+action: notifier_hub.send
+data:
+  message: "Silent reminder without greeting."
+  notify: false
+  greeting: false
+  google: true
+```
+
 ---
 
 ## Alexa Notifications

@@ -33,6 +33,8 @@ Es la conversion nativa de la aplicacion AppDaemon [`Centro Notifiche`](https://
 - Notificaciones mediante servicios `notify.*`: Telegram, `mobile_app`, Pushover, Discord y servicios genericos.
 - Alexa Media Player: TTS, announce, push, reproduccion multimedia, volumen temporal y restauracion de volumen.
 - Google/Cast: TTS mediante entidades o servicios `tts.*`, modo notify, reproduccion multimedia, volumen temporal y restauracion de volumen.
+- Mejoras de voz y TTS: limpieza automática de texto para voz (`voice_clean`, `message_tts`, `voice_substitutions`), cola secuencial por altavoz entre Alexa y Google, saludos aleatorios/contextuales (`greeting_enabled`) y snapshot/reanudación multimedia opcional (`resume_media` / `resume`).
+- Comandos RAW para Companion App: paso directo para `command_*`, `clear_notification`, `request_location_update` y `raw: true`.
 - Llamadas telefonicas mediante el add-on ha-sip.
 - Filtro por ubicacion basado en entidades `person.*` o en un tracker compatible con instalaciones antiguas.
 - Interruptores para activar o desactivar canales, modo no molestar, modo invitados y prioridad.
@@ -43,11 +45,12 @@ Es la conversion nativa de la aplicacion AppDaemon [`Centro Notifiche`](https://
 
 ## Instalacion
 
-### Requisito para Alexa
+### Opciones de integración para Alexa
 
-El canal Alexa de Notifier Hub requiere actualmente el componente personalizado no oficial [Alexa Media Player](https://github.com/alandtse/alexa_media_player). Alexa Media Player proporciona el servicio `notify.alexa_media` y las entidades `media_player.*` que Notifier Hub usa para TTS de Alexa, anuncios, reproduccion multimedia, cambios temporales de volumen y restauracion de volumen.
+El canal Alexa de Notifier Hub es compatible con **ambas** integraciones:
 
-La integracion oficial Alexa Devices de Home Assistant usa un modelo de notificacion distinto, basado en `notify.send_message` y entidades `notify.*` por dispositivo. Ese modelo no es necesario para el canal Alexa actual.
+- **[Alexa Media Player](https://github.com/alandtse/alexa_media_player)** (componente personalizado): usa `notify.alexa_media` y entidades `media_player.*`, con soporte para TTS, anuncios, SSML (`voice`, `whisper`, `rate`, `pitch`), `push`, `dropin`, reproducción multimedia y restauración de volumen.
+- **Alexa Devices oficial de Home Assistant** (`alexa_devices`): usa entidades `notify.*` (mediante `notify.send_message`) o entidades `media_player.*` de `alexa_devices`, resolviendo automáticamente las entidades hermanas `speak`/`announce` y el `media_player` asociado para el volumen por `device_id`.
 
 ### HACS
 
@@ -300,6 +303,8 @@ Cuando esta activo, Alexa y Google/Cast asumen `location: home` si una accion no
 
 Un `location` explicito en el mensaje tiene prioridad. Por ejemplo, `location: oficina` sigue comprobando `oficina`.
 
+Este filtro solo afecta a voz. No filtra notificaciones de texto, persistentes ni llamadas telefonicas.
+
 ### Saludos aleatorios y contextuales en voz
 
 Activa `greeting_enabled` en las opciones de Voz de la integración, mediante `switch.notifier_hub_greetings` o por mensaje (`greeting: true`). Los saludos se resuelven en este orden:
@@ -308,7 +313,13 @@ Activa `greeting_enabled` en las opciones de Voz de la integración, mediante `s
 2. **Pool global personalizado (`greeting_pool`)**: configurado en `configuration.yaml` o con `notifier_hub.set_config` como lista o diccionario por franja (`morning`, `afternoon`, `evening`).
 3. **Valores por defecto integrados**: pools multiidioma (`es`, `en`, `pt`, `pt-BR`) seleccionados según idioma y `day_period_key` (cuando `greeting_contextual` está activo).
 
-Este filtro solo afecta a voz. No filtra notificaciones de texto, persistentes ni llamadas telefonicas.
+### Snapshot y reanudación multimedia (`resume_media` / `resume`)
+
+Activa `resume_media` en las opciones de Voz o pasa `resume: true` por mensaje (en raíz, `alexa:` o `google:`) para capturar el estado previo del `media_player` antes del TTS o `play_media`, restaurar el volumen y reanudar reproducciones compatibles (`http(s)://`, `media-source://`, `/local/` o sesiones en pausa).
+
+### Comandos RAW de Companion App
+
+Los comandos nativos de Home Assistant Companion App (`command_*`, `clear_notification`, `request_location_update`) y los envíos con `raw: true` omiten el formateo de texto, el prefijo `[Assistant - HH:MM:SS]`, las notificaciones persistentes, el seguimiento de confirmaciones y los destinos que no sean móviles.
 
 ### No molestar
 

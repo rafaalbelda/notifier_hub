@@ -451,6 +451,21 @@ data:
   alexa: true
 ```
 
+### Official Alexa Devices (`notify.*` entities)
+
+Routes to `notify.send_message` (resolving sibling `speak`/`announce` entities and associated `media_player` volume automatically):
+
+```yaml
+action: notifier_hub.send
+data:
+  message: "The washing machine has finished."
+  notify: false
+  alexa:
+    media_player: notify.echo_living_room_speak
+    type: announce
+    volume: 0.5
+```
+
 ### TTS & Announce
 
 ```yaml

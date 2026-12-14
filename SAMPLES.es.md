@@ -451,6 +451,21 @@ data:
   alexa: true
 ```
 
+### Alexa Devices oficial (entidades `notify.*`)
+
+Enruta mediante `notify.send_message` (resolviendo automáticamente la entidad hermana `hablar`/`anunciar` y el volumen en el `media_player` asociado):
+
+```yaml
+action: notifier_hub.send
+data:
+  message: "La lavadora ha terminado."
+  notify: false
+  alexa:
+    media_player: notify.alexa_salon_hablar
+    type: announce
+    volume: 0.5
+```
+
 ### TTS y Announce
 
 ```yaml

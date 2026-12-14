@@ -33,6 +33,8 @@ It is a native integration conversion of the AppDaemon app [`Centro Notifiche`](
 - Notifications through `notify.*` services: Telegram, `mobile_app`, Pushover, Discord, and generic services.
 - Alexa Media Player: TTS, announce, push, media playback, temporary volume, and volume restore.
 - Google/Cast: TTS through entities or `tts.*` services, notify mode, media playback, temporary volume, and volume restore.
+- Voice & TTS enhancements: automatic voice text cleaning (`voice_clean`, `message_tts`, `voice_substitutions`), per-player TTS queuing across Alexa and Google, randomized/contextual greetings (`greeting_enabled`), and optional media snapshot & resume (`resume_media` / `resume`).
+- RAW Companion App commands: pass-through for `command_*`, `clear_notification`, `request_location_update`, and `raw: true`.
 - Phone calls through the ha-sip add-on.
 - Location filtering based on `person.*` entities or a tracker compatible with older setups.
 - Switches for enabling or disabling channels, do not disturb mode, guest mode, and priority.
@@ -43,11 +45,12 @@ It is a native integration conversion of the AppDaemon app [`Centro Notifiche`](
 
 ## Installation
 
-### Alexa requirement
+### Alexa integration options
 
-Notifier Hub's Alexa channel currently requires the unofficial [Alexa Media Player](https://github.com/alandtse/alexa_media_player) custom component. Alexa Media Player provides the `notify.alexa_media` service and the `media_player.*` entities that Notifier Hub uses for Alexa TTS, announcements, media playback, temporary volume changes, and volume restore.
+Notifier Hub's Alexa channel supports **both**:
 
-The official Home Assistant Alexa Devices integration uses a different notification model based on `notify.send_message` and per-device `notify.*` entities. Support for that model is not required for the current Alexa channel.
+- **[Alexa Media Player](https://github.com/alandtse/alexa_media_player)** (custom component): uses `notify.alexa_media` and `media_player.*` entities, supporting TTS, announcements, SSML (`voice`, `whisper`, `rate`, `pitch`), `push`, `dropin`, media playback, and volume restore.
+- **Official Home Assistant Alexa Devices** (`alexa_devices`): uses `notify.*` entities (via `notify.send_message`) or `alexa_devices` `media_player.*` entities, automatically resolving sibling `speak`/`announce` entities and associated `media_player` volume control by `device_id`.
 
 ### HACS
 
@@ -308,6 +311,8 @@ When enabled, Alexa and Google/Cast assume `location: home` if an action does no
 
 An explicit `location` in the message has priority. For example, `location: office` still checks for `office`.
 
+This filter only affects speech. It does not filter text notifications, persistent notifications, or phone calls.
+
 ### Randomized & contextual voice greetings
 
 Enable `greeting_enabled` in the Voice UI options, via `switch.notifier_hub_greetings`, or per message (`greeting: true`). Greeting phrases are resolved in this order:
@@ -316,7 +321,13 @@ Enable `greeting_enabled` in the Voice UI options, via `switch.notifier_hub_gree
 2. **Global custom pool (`greeting_pool`)**: configured via `configuration.yaml` or `notifier_hub.set_config` as a list or a time-of-day map (`morning`, `afternoon`, `evening`).
 3. **Built-in defaults**: multilingual pools (`es`, `en`, `pt`, `pt-BR`) selected by language and `day_period_key` (when `greeting_contextual` is enabled).
 
-This filter only affects speech. It does not filter text notifications, persistent notifications, or phone calls.
+### Media Snapshot & Resume (`resume_media` / `resume`)
+
+Enable `resume_media` in the Voice UI options or pass `resume: true` per message (at root, `alexa:`, or `google:`) to capture the target `media_player` state before TTS or `play_media`, restore volume, and resume reproducible playback (`http(s)://`, `media-source://`, `/local/`, or paused sessions).
+
+### RAW Companion App commands
+
+Native Home Assistant Companion App commands (`command_*`, `clear_notification`, `request_location_update`) and explicit `raw: true` payloads bypass text formatting, `[Assistant - HH:MM:SS]` title prefixes, persistent notifications, confirmation tracking, and non-mobile targets.
 
 ### Do not disturb
 

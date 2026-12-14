@@ -85,7 +85,7 @@ Orden de resolución efectivo: valores por defecto internos → `entry.data` (co
 | Clave | Tipo | Por defecto | UI / Runtime | Descripción |
 |---|---|---|---|---|
 | `alexa_notifications` | `boolean` | `true` | UI, Switch, `set_config`, YAML | Activa o desactiva el canal de Alexa. |
-| `alexa_players` | `list[entity_id]` | `[]` | UI, `set_config`, YAML | Entidades `media_player.*` de Alexa usadas por defecto cuando `alexa: true` o no se indica `media_player` en el mensaje. |
+| `alexa_players` | `list[entity_id]` | `[]` | UI, `set_config`, YAML | Entidades `media_player.*` o `notify.*` de Alexa usadas por defecto cuando `alexa: true` o no se indica `media_player` en el mensaje (compatible con *Alexa Media Player* y la integración oficial *Alexa Devices*). |
 
 ---
 

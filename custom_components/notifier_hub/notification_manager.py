@@ -44,6 +44,18 @@ class NotificationManager:
             return entity_id
         return entity_id if er.async_get(self.hass).async_get(entity_id) else None
 
+    def _notify_entity_supports_title(self, notify_entity_id: str) -> bool:
+        state = self.hass.states.get(notify_entity_id)
+        if state is None:
+            return True
+        attrs = getattr(state, "attributes", {}) or {}
+        if "supported_features" not in attrs or attrs["supported_features"] is None:
+            return True
+        try:
+            return bool(int(attrs["supported_features"]) & 1)
+        except (TypeError, ValueError):
+            return True
+
     def _is_mobile_notify_target(self, service: str, notify_entity_id: str | None = None) -> bool:
         if "mobile" in service:
             return True
@@ -225,7 +237,11 @@ class NotificationManager:
                                 "reason": "notify.send_message does not accept data and no notify.mobile_app_* service was found",
                             },
                         )
-                    entity_data = {k: v for k, v in raw_service_data.items() if k in {"message", "title"}}
+                    entity_data = {
+                        k: v
+                        for k, v in raw_service_data.items()
+                        if k == "message" or (k == "title" and self._notify_entity_supports_title(notify_entity_id))
+                    }
                     await self.hass.services.async_call(
                         "notify",
                         "send_message",
@@ -241,7 +257,7 @@ class NotificationManager:
                 if link and prepared_message != "TTS":
                     prepared_message = f"{prepared_message} {link}".strip()
                 entity_data = {"message": prepared_message}
-                if prepared_title:
+                if prepared_title and self._notify_entity_supports_title(notify_entity_id):
                     entity_data["title"] = prepared_title
                 if is_mobile_notify and payload:
                     mobile_service = self._mobile_app_service_for_entity(service, notify_entity_id)

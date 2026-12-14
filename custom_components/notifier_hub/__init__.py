@@ -632,7 +632,10 @@ class NotifierHub:
         return float(self.config.get(CONF_DEFAULT_VOLUME, DEFAULT_VOLUME))
 
     def auto_volume_players(self) -> list[str]:
-        players = self.alexa_manager._resolve_players(self.config.get(CONF_ALEXA_PLAYERS, []))
+        alexa_targets = self.alexa_manager._resolve_alexa_targets(
+            self.alexa_manager._resolve_players(self.config.get(CONF_ALEXA_PLAYERS, []))
+        )
+        players = [target.volume_entity_id for target in alexa_targets if target.volume_entity_id]
         players.extend(self.google_manager._players(self.config.get(CONF_GOOGLE_PLAYERS, [])))
         excluded = set(h.return_list(self.config.get(CONF_AUTO_VOLUME_EXCLUDE_PLAYERS, [])))
         return sorted({player for player in players if player.startswith("media_player.") and player not in excluded})
@@ -897,10 +900,19 @@ class NotifierHub:
         if not notification_tag:
             return
         for raw in record.get("notify_services", []):
-            service = h.service_name(str(raw))
+            raw_str = str(raw)
+            service = h.service_name(raw_str)
             if not self.hass.services.has_service("notify", service):
-                continue
-            if not self._is_mobile_notify_service(str(raw)):
+                notify_entity_id = self.notification_manager._notify_entity_id(raw_str, service)
+                if notify_entity_id:
+                    resolved = self.notification_manager._mobile_app_service_for_entity(service, notify_entity_id)
+                    if resolved:
+                        service = resolved
+                    else:
+                        continue
+                else:
+                    continue
+            if not self._is_mobile_notify_service(raw_str):
                 continue
             await self.hass.services.async_call(
                 "notify",

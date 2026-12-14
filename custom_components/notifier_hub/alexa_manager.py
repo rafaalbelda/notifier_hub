@@ -3,11 +3,13 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from collections.abc import Coroutine
-from typing import Any
+from collections.abc import Coroutine, Mapping
+from dataclasses import dataclass
+from typing import Any, Literal
 from uuid import uuid4
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 
 from . import helpers as h
 from .media_snapshot import MediaPlayerSnapshot, capture_media_snapshots, restore_media_snapshots, should_resume_media
@@ -27,6 +29,16 @@ VOICE_NAMES = {
     "Lupe", "Miguel", "Conchita", "Enrique", "Lucia", "Mia",
 }
 SPEECHCON_IT = ("ciao", "bravo", "auguri", "buongiorno", "buonasera", "buonanotte", "wow", "evviva")
+
+
+@dataclass(slots=True)
+class AlexaTarget:
+    """Resolved Alexa playback target supporting AMP and entity-based notify.* backends."""
+
+    backend: Literal["alexa_media", "notify_entity"]
+    target_id: str
+    notify_entity_id: str | None = None
+    volume_entity_id: str | None = None
 
 
 class AlexaManager:
@@ -50,7 +62,97 @@ class AlexaManager:
         self._tasks.clear()
 
     def _entity_exists(self, entity_id: str) -> bool:
-        return self.hass.states.get(entity_id) is not None
+        if self.hass.states.get(entity_id) is not None:
+            return True
+        return er.async_get(self.hass).async_get(entity_id) is not None
+
+    def _registry_entries(self) -> list[Any]:
+        registry = er.async_get(self.hass)
+        entities = getattr(registry, "entities", None)
+        if isinstance(entities, Mapping) or hasattr(entities, "values"):
+            return list(entities.values())
+        return []
+
+    def _device_entries(self, device_id: str | None) -> list[Any]:
+        if not device_id:
+            return []
+        return [entry for entry in self._registry_entries() if getattr(entry, "device_id", None) == device_id]
+
+    def _find_sibling_notify_entity(self, device_id: str | None, mode: str) -> str | None:
+        desired = "announce" if mode == "announce" else "speak"
+        siblings = [
+            entry
+            for entry in self._device_entries(device_id)
+            if getattr(entry, "domain", None) == "notify" or str(getattr(entry, "entity_id", "")).startswith("notify.")
+        ]
+        if not siblings:
+            return None
+        for entry in siblings:
+            tkey = str(getattr(entry, "translation_key", "") or "").lower()
+            uid = str(getattr(entry, "unique_id", "") or "").lower()
+            if tkey == desired or desired in uid:
+                return entry.entity_id
+        for entry in siblings:
+            if str(getattr(entry, "entity_id", "")).lower().endswith(f"_{desired}"):
+                return entry.entity_id
+        return siblings[0].entity_id
+
+    def _find_sibling_media_player(self, device_id: str | None) -> str | None:
+        for entry in self._device_entries(device_id):
+            entity_id = getattr(entry, "entity_id", "")
+            if (getattr(entry, "domain", None) == "media_player" or str(entity_id).startswith("media_player.")) and self.hass.states.get(entity_id) is not None:
+                return entity_id
+        return None
+
+    def _resolve_alexa_targets(
+        self,
+        players: list[str],
+        *,
+        mode: str = "tts",
+        explicit_type: bool = False,
+    ) -> list[AlexaTarget]:
+        registry = er.async_get(self.hass)
+        has_amp_service = self.hass.services.has_service("notify", ALEXA_SERVICE)
+        targets: list[AlexaTarget] = []
+        for entity_id in players:
+            entry = registry.async_get(entity_id)
+            device_id = getattr(entry, "device_id", None) if entry is not None else None
+            platform = str(getattr(entry, "platform", "") or "").lower() if entry is not None else ""
+
+            if entity_id.startswith("notify."):
+                notify_entity_id = entity_id
+                if explicit_type and platform == "alexa_devices" and device_id:
+                    notify_entity_id = self._find_sibling_notify_entity(device_id, mode) or entity_id
+                volume_entity_id = self._find_sibling_media_player(device_id)
+                targets.append(
+                    AlexaTarget(
+                        backend="notify_entity",
+                        target_id=entity_id,
+                        notify_entity_id=notify_entity_id,
+                        volume_entity_id=volume_entity_id,
+                    )
+                )
+                continue
+
+            sibling_notify = self._find_sibling_notify_entity(device_id, mode) if device_id else None
+            if (platform == "alexa_devices" or (not has_amp_service and sibling_notify)) and sibling_notify:
+                targets.append(
+                    AlexaTarget(
+                        backend="notify_entity",
+                        target_id=entity_id,
+                        notify_entity_id=sibling_notify,
+                        volume_entity_id=entity_id if self.hass.states.get(entity_id) is not None else None,
+                    )
+                )
+            else:
+                targets.append(
+                    AlexaTarget(
+                        backend="alexa_media",
+                        target_id=entity_id,
+                        volume_entity_id=entity_id,
+                    )
+                )
+        return targets
 
     def _friendly_name_map(self) -> dict[str, str]:
         return {
@@ -60,7 +162,27 @@ class AlexaManager:
         }
 
     def _auto_alexa_players(self) -> list[str]:
-        return [s.entity_id for s in self.hass.states.async_all("media_player") if "alexa" in s.entity_id.lower()]
+        players = [s.entity_id for s in self.hass.states.async_all("media_player") if "alexa" in s.entity_id.lower()]
+        if players:
+            return players
+        seen_devices: set[str] = set()
+        notify_players: list[str] = []
+        for entry in self._registry_entries():
+            if getattr(entry, "platform", None) != "alexa_devices":
+                continue
+            if getattr(entry, "domain", None) != "notify" and not str(getattr(entry, "entity_id", "")).startswith("notify."):
+                continue
+            device_id = getattr(entry, "device_id", None)
+            if device_id and device_id in seen_devices:
+                continue
+            if device_id:
+                preferred = self._find_sibling_notify_entity(device_id, "tts")
+                if preferred:
+                    notify_players.append(preferred)
+                    seen_devices.add(device_id)
+                    continue
+            notify_players.append(entry.entity_id)
+        return sorted(set(notify_players))
 
     def _alexa_players_from_notify_services(self) -> list[str]:
         # La API pública de HA no lista servicios aquí de forma estable en todas las versiones.
@@ -86,7 +208,7 @@ class AlexaManager:
                 resolved.extend(h.return_list(self.hass.states.get(p).attributes.get("entity_id", [])))
             elif p.startswith("sensor.") and self._entity_exists(p):
                 resolved.extend(h.return_list(self.hass.states.get(p).state))
-            elif p.startswith("media_player.") and self._entity_exists(p):
+            elif (p.startswith("media_player.") or p.startswith("notify.")) and self._entity_exists(p):
                 resolved.append(p)
             elif p in name2entity:
                 resolved.append(name2entity[p])
@@ -159,30 +281,50 @@ class AlexaManager:
             self.hub.set_debug("Alexa media_player not found", {"alexa_error": "Configure alexa_players"})
             return
 
-        if h.check_bool(alexa.get("push", False)) or str(alexa.get("type", "")).lower() in {"push", "dropin", "dropin_notification"}:
-            await self.hass.services.async_call(
-                "notify",
-                ALEXA_SERVICE,
-                {
-                    "target": media_player[0],
-                    "title": str(alexa.get("title", base_data.get("title", ""))),
-                    "message": h.remove_tags(message),
-                    "data": {"type": "push" if h.check_bool(alexa.get("push", False)) else alexa.get("type")},
-                },
-                blocking=False,
-            )
+        raw_type = str(alexa.get("type", "")).lower()
+        explicit_type = bool(raw_type)
+        mode = "announce" if raw_type == "announce" else "tts"
+        targets = self._resolve_alexa_targets(media_player, mode=mode, explicit_type=explicit_type)
+
+        if h.check_bool(alexa.get("push", False)) or raw_type in {"push", "dropin", "dropin_notification"}:
+            amp_targets = [t.target_id for t in targets if t.backend == "alexa_media"]
+            skipped_entities = [t.target_id for t in targets if t.backend != "alexa_media"]
+            if skipped_entities:
+                self.hub.set_debug(
+                    "Alexa notify_entity option unsupported",
+                    {"skipped_targets": skipped_entities, "reason": "push/dropin is only supported by notify.alexa_media"},
+                )
+            if amp_targets:
+                await self.hass.services.async_call(
+                    "notify",
+                    ALEXA_SERVICE,
+                    {
+                        "target": amp_targets[0],
+                        "title": str(alexa.get("title", base_data.get("title", ""))),
+                        "message": h.remove_tags(message),
+                        "data": {"type": "push" if h.check_bool(alexa.get("push", False)) else alexa.get("type")},
+                    },
+                    blocking=False,
+                )
             return
 
         resume = should_resume_media(alexa, base_data, self.hub.config)
 
         if media_content_id := alexa.get("media_content_id"):
-            h.log_debug(self.hub, _LOGGER, "Alexa scheduling play_media=%s players=%s volume=%s", media_content_id, media_player, volume)
+            volume_players = sorted({t.volume_entity_id for t in targets if t.volume_entity_id})
+            if not volume_players:
+                self.hub.set_debug(
+                    "Alexa notify_entity option unsupported",
+                    {"targets": media_player, "reason": "media_content_id requires an associated media_player entity"},
+                )
+                return
+            h.log_debug(self.hub, _LOGGER, "Alexa scheduling play_media=%s players=%s volume=%s", media_content_id, volume_players, volume)
             self._schedule_task(
                 self._play_media(
                     {
                         **alexa,
                         "media_content_id": media_content_id,
-                        "media_player": media_player,
+                        "media_player": volume_players,
                         "volume": volume,
                         "default_volume": default_volume,
                         "resume": resume,
@@ -202,6 +344,7 @@ class AlexaManager:
                         **alexa,
                         "message": message,
                         "media_player": media_player,
+                        "targets": targets,
                         "volume": volume,
                         "default_volume": default_volume,
                         "resume": resume,
@@ -223,7 +366,7 @@ class AlexaManager:
                 "media_player",
                 "volume_set",
                 {"entity_id": players, "volume_level": volume},
-                blocking=False,
+                blocking=True,
             )
         return saved_volumes
 
@@ -283,38 +426,62 @@ class AlexaManager:
     async def _play_tts(self, data: dict[str, Any]) -> None:
         job_id = uuid4().hex
         players = data["media_player"]
+        targets: list[AlexaTarget] = data.get("targets") or self._resolve_alexa_targets(players)
+        volume_players = sorted({t.volume_entity_id for t in targets if t.volume_entity_id})
+        lock_entities = sorted({t.volume_entity_id or t.notify_entity_id or t.target_id for t in targets})
+        amp_players = [t.target_id for t in targets if t.backend == "alexa_media"]
+        notify_entities = [t.notify_entity_id for t in targets if t.backend == "notify_entity" and t.notify_entity_id]
         volume = float(data["volume"])
         resume = bool(data.get("resume", False))
-        async with self.hub.acquire_players(players):
-            self.hub.start_speak_job("alexa", job_id, players, data)
+        async with self.hub.acquire_players(lock_entities):
+            self.hub.start_speak_job("alexa", job_id, lock_entities, data)
             saved_volumes: dict[str, float] = {}
             snapshots: dict[str, MediaPlayerSnapshot] = {}
             cancelled = False
             try:
                 if h.check_bool(data.get("auto_volumes", False)):
+                    if volume_players:
+                        await self.hass.services.async_call(
+                            "media_player",
+                            "volume_set",
+                            {"entity_id": volume_players, "volume_level": volume},
+                            blocking=False,
+                        )
+                    return
+                if resume and volume_players:
+                    snapshots = capture_media_snapshots(self.hass, volume_players)
+                if volume_players:
+                    saved_volumes = await self._save_and_set_volume(volume_players, volume, float(data["default_volume"]))
+                raw_msg = str(data.get("message", ""))
+                duration_msg = raw_msg
+                if amp_players:
+                    ssml_msg = self._build_ssml(raw_msg, data).strip()
+                    duration_msg = ssml_msg
+                    data_type = str(data.get("type", "tts")).lower().replace("dropin", "dropin_notification")
+                    alexa_data = {"type": data_type, "method": data.get("method", "all")} if data_type == "announce" else {"type": "tts"}
                     await self.hass.services.async_call(
-                        "media_player",
-                        "volume_set",
-                        {"entity_id": players, "volume_level": volume},
+                        "notify",
+                        str(data.get("notifier", ALEXA_SERVICE)),
+                        {"message": ssml_msg, "target": amp_players, "data": alexa_data},
                         blocking=False,
                     )
-                    return
-                if resume:
-                    snapshots = capture_media_snapshots(self.hass, players)
-                saved_volumes = await self._save_and_set_volume(players, volume, float(data["default_volume"]))
-                msg = str(data.get("message", ""))
-                msg = self._build_ssml(msg, data)
-                data_type = str(data.get("type", "tts")).lower().replace("dropin", "dropin_notification")
-                alexa_data = {"type": data_type, "method": data.get("method", "all")} if data_type == "announce" else {"type": "tts"}
-                await self.hass.services.async_call(
-                    "notify",
-                    str(data.get("notifier", ALEXA_SERVICE)),
-                    {"message": msg.strip(), "target": players, "data": alexa_data},
-                    blocking=False,
-                )
+                if notify_entities:
+                    if saved_volumes:
+                        # Ensure cloud-based volume_set settles on the Echo before triggering notify.send_message.
+                        await asyncio.sleep(0.5)
+                    plain_msg = h.remove_tags(raw_msg).strip() if h.check_bool(data.get("ssml", False)) else raw_msg.strip()
+                    if not amp_players:
+                        duration_msg = plain_msg
+                    await self.hass.services.async_call(
+                        "notify",
+                        "send_message",
+                        {"message": plain_msg},
+                        target={"entity_id": notify_entities if len(notify_entities) > 1 else notify_entities[0]},
+                        blocking=False,
+                    )
                 await asyncio.sleep(
                     h.estimate_speech_duration(
-                        msg,
+                        duration_msg,
                         float(data.get("wait_time", self.hub.config.get("tts_wait_time", 3.0))),
                     )
                 )

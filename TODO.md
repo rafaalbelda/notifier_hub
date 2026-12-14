@@ -34,7 +34,7 @@ This document tracks feature requests, suggestions, and architectural improvemen
   - Ensure raw payloads can bypass standard text notification wrapper formatting and pass custom `data` directly to `notify.mobile_app_*`.
 
 ## 6. Official Alexa Devices Integration & Entity-Based `notify.*` Support
-- [ ] **Support Entity-Based `notify.*` Targets (`notify.send_message`) in Alexa and Text Channels**:
+- [x] **Support Entity-Based `notify.*` Targets (`notify.send_message`) in Alexa and Text Channels**:
   - **Context**: `alexa_manager.py` currently assumes the legacy *Alexa Media Player* custom component which registers a `notify.alexa_media` service (`hass.services.async_call("notify", "alexa_media", ...)`). Home Assistant's official Alexa Devices integration (and modern HA notify architecture) does not register a legacy `notify.<service>` call, but instead creates per-device notify entities (e.g., `notify.<device>_speak`, `notify.<device>_announce`). Similarly, `notification_manager.py` (`send_notify`) assumes classic service names.
   - **Detection & Dispatch**:
     - Detect when a target/player/service string is a `notify.*` entity ID (or exists in the entity registry under the `notify` domain).
@@ -92,3 +92,9 @@ This document tracks feature requests, suggestions, and architectural improvemen
 - [x] **Emit Debug Traces to Home Assistant Logger (`_LOGGER.debug` & `CONF_DEBUG`)**:
   - Added `helpers.log_debug()` so debug traces are emitted via `_LOGGER.debug(...)` when Home Assistant debug logging is enabled for `custom_components.notifier_hub`, and via `_LOGGER.info("[DEBUG] ...")` when the integration's `debug` (`CONF_DEBUG`) option/switch is enabled.
   - Added debug traces across `NotifierHub` (`set_debug`, `acquire_players`, `dispatch`), `AlexaManager`, `GoogleManager`, `NotificationManager`, and `PhoneManager`.
+
+## 10. Configurable Media Player Fallback (`player_fallback`)
+- [ ] **Prevent Accidental Broadcasts When Explicit `media_player` Is Not Found**:
+  - Add a `player_fallback` boolean option (default `true` for backward compatibility) globally in `config_flow.py` / `CONFIG_SCHEMA` / `SET_CONFIG_FIELDS` and per message in `notifier_hub.send` (root, `alexa:`, `google:`).
+  - When `player_fallback: false` and an explicit `media_player` (or `player`) does not resolve to any existing entity in `AlexaManager` or `GoogleManager`, abort playback and record the error in `sensor.notifier_hub_debug` / debug logs instead of falling back to default `alexa_players` / `google_players` or all speakers.
+  - When `media_player` is omitted (e.g. `alexa: true` / `google: true`), continue using configured default players normally.

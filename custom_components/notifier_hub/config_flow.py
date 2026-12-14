@@ -289,7 +289,7 @@ def _schema(hass, defaults: dict[str, Any] | None = None):
                             default=default(CONF_ALEXA_NOTIFICATIONS, True),
                         ): selector.BooleanSelector(),
                         vol.Optional(CONF_ALEXA_PLAYERS, default=default(CONF_ALEXA_PLAYERS, [])): selector.EntitySelector(
-                            selector.EntitySelectorConfig(domain="media_player", multiple=True)
+                            selector.EntitySelectorConfig(domain=["media_player", "notify"], multiple=True)
                         ),
                     }
                 ),

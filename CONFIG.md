@@ -85,7 +85,7 @@ Effective resolution order: internal defaults → `entry.data` (initial setup / 
 | Key | Type | Default | UI / Runtime | Description |
 |---|---|---|---|---|
 | `alexa_notifications` | `boolean` | `true` | UI, Switch, `set_config`, YAML | Enables/disables the Alexa channel. |
-| `alexa_players` | `list[entity_id]` | `[]` | UI, `set_config`, YAML | Default Alexa `media_player.*` entities used when `alexa: true` or no `media_player` is passed in the message. |
+| `alexa_players` | `list[entity_id]` | `[]` | UI, `set_config`, YAML | Default Alexa `media_player.*` or `notify.*` entities used when `alexa: true` or no `media_player` is passed in the message (supports both *Alexa Media Player* and official *Alexa Devices*). |
 
 ---
 

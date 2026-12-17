@@ -556,5 +556,96 @@
         }
       }
     }
+  },
+  "services": {
+    "send": {
+      "name": "Send notification",
+      "description": "Sends a text, persistent, Alexa and/or phone call notification. Compatible with part of the AppDaemon `notifier` event.",
+      "fields": {
+        "title": {
+          "name": "Title"
+        },
+        "message": {
+          "name": "Message"
+        },
+        "message_tts": {
+          "name": "Voice message (optional)",
+          "description": "Optional alternative text for voice/TTS channels only (Alexa, Google, phone). If omitted, `message` is cleaned automatically."
+        },
+        "voice_clean": {
+          "name": "Clean text for voice",
+          "description": "Removes Markdown, URLs, emojis and technical prefixes when sending to voice channels, keeping the rich text in written text."
+        },
+        "greeting": {
+          "name": "Voice greeting prefix",
+          "description": "true/false to enable or disable the random/contextual voice greeting, or a specific text to force that greeting."
+        },
+        "greeting_pool": {
+          "name": "Greeting pool",
+          "description": "List of greetings or a dictionary by time of day (morning, afternoon, evening) to pick a random greeting from."
+        },
+        "notify": {
+          "name": "Notify services",
+          "description": "List or comma-separated string. Use true/on for the default services."
+        },
+        "no_show": {
+          "name": "Do not show persistent notification"
+        },
+        "priority": {
+          "name": "Priority"
+        },
+        "location": {
+          "name": "Location",
+          "description": "Required state for location-bound channels, for example home. Leave empty to apply no filter."
+        },
+        "alexa": {
+          "name": "Alexa",
+          "description": "true/on or a dictionary with media_player (media_player.* or an Alexa Devices notify.* entity), volume, type, method, voice, language, ssml, push, event_id, media_content_id..."
+        },
+        "google": {
+          "name": "Google / Cast",
+          "description": "true/on or a dictionary with media_player, volume, tts_service/tts_entity, language, mode, notify_service, media_content_id..."
+        },
+        "resume": {
+          "name": "Resume previous playback",
+          "description": "If true, tries to restore and resume the media_player's previous playback after TTS or play_media (overrides resume_media)."
+        },
+        "phone": {
+          "name": "Phone call"
+        },
+        "called_number": {
+          "name": "Called number"
+        },
+        "image": {
+          "name": "Image",
+          "description": "Local path or URL of an image for Telegram, Pushover, Discord or mobile_app."
+        },
+        "actions": {
+          "name": "Actions",
+          "description": "Buttons for notify.mobile_app_*. Each item requires action and title; uri and other Companion options are also supported."
+        },
+        "confirmation": {
+          "name": "Confirmation",
+          "description": "true or a dictionary with id, random_id, action, title, timeout, tag, persistent_notification_id and escalate/escalation. Adds a button, records whether the notice is confirmed or expires, clears notifications on confirm/expire and can escalate."
+        }
+      }
+    },
+    "set_config": {
+      "name": "Update runtime configuration",
+      "description": "Updates allowed integration options without restarting Home Assistant (admins only).",
+      "fields": {
+        "auto_volume": {
+          "name": "Auto Volume",
+          "description": "Enables or disables Auto Volume without opening the integration configuration."
+        },
+        "auto_volume_control_players": {
+          "name": "Auto Volume controls players",
+          "description": "When enabled, Auto Volume adjusts the configured players automatically. When disabled, it is only used as the default volume for hub messages."
+        },
+        "config": {
+          "name": "Configuration"
+        }
+      }
+    }
   }
 }

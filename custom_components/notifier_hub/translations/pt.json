@@ -532,5 +532,96 @@
         }
       }
     }
+  },
+  "services": {
+    "send": {
+      "name": "Enviar notificação",
+      "description": "Envia uma notificação de texto, persistente, Alexa, Google/Cast e/ou chamada telefónica. Compatível com parte do formato de evento AppDaemon `notifier`.",
+      "fields": {
+        "title": {
+          "name": "Título"
+        },
+        "message": {
+          "name": "Mensagem"
+        },
+        "message_tts": {
+          "name": "Mensagem de voz (opcional)",
+          "description": "Texto alternativo opcional apenas para canais de voz/TTS (Alexa, Google, telefone). Se omitido, `message` é limpo automaticamente para fala."
+        },
+        "voice_clean": {
+          "name": "Limpar texto para voz",
+          "description": "Remove Markdown, URLs, emojis e prefixos técnicos ao enviar para canais de voz, mantendo a formatação rica no texto escrito."
+        },
+        "greeting": {
+          "name": "Saudação prévia para voz",
+          "description": "true/false para ativar ou desativar a saudação aleatória/contextual por voz, ou uma string personalizada para forçar uma saudação específica."
+        },
+        "greeting_pool": {
+          "name": "Pool de saudações",
+          "description": "Lista de saudações ou dicionário por período do dia (morning, afternoon, evening) para escolher uma saudação aleatória."
+        },
+        "notify": {
+          "name": "Serviços notify",
+          "description": "Lista ou string separada por vírgulas. Use true/on para os serviços predefinidos."
+        },
+        "no_show": {
+          "name": "Ocultar notificação persistente"
+        },
+        "priority": {
+          "name": "Prioridade"
+        },
+        "location": {
+          "name": "Localização",
+          "description": "Estado necessário para canais filtrados por localização, por exemplo home. Deixe vazio para desativar o filtro."
+        },
+        "alexa": {
+          "name": "Alexa",
+          "description": "true/on ou dicionário com media_player (media_player.* ou entidade notify.* de Alexa Devices), volume, type, method, voice, language, ssml, push, event_id, media_content_id..."
+        },
+        "google": {
+          "name": "Google / Cast",
+          "description": "true/on ou dicionário com media_player, volume, tts_service/tts_entity, language, mode, notify_service, media_content_id..."
+        },
+        "resume": {
+          "name": "Retomar reprodução anterior",
+          "description": "Se true, tenta restaurar e retomar a reprodução anterior do media_player após o TTS ou play_media (substitui resume_media)."
+        },
+        "phone": {
+          "name": "Chamada telefónica"
+        },
+        "called_number": {
+          "name": "Número chamado"
+        },
+        "image": {
+          "name": "Imagem",
+          "description": "Caminho local ou URL de uma imagem para Telegram, Pushover, Discord ou mobile_app."
+        },
+        "actions": {
+          "name": "Ações",
+          "description": "Botões de ação para notify.mobile_app_*. Cada item requer action e title; também suporta uri e outras opções da Companion."
+        },
+        "confirmation": {
+          "name": "Confirmação",
+          "description": "true ou um dicionário com id, random_id, action, title, timeout, tag, persistent_notification_id e escalate/escalation. Adiciona um botão, regista se o alerta foi confirmado ou expirou, limpa notificações ao confirmar/expirar e pode escalar."
+        }
+      }
+    },
+    "set_config": {
+      "name": "Atualizar configuração em execução",
+      "description": "Atualiza opções permitidas da integração sem reiniciar o Home Assistant (apenas administradores).",
+      "fields": {
+        "auto_volume": {
+          "name": "Volume Automático",
+          "description": "Ativa ou desativa o Volume Automático sem abrir a configuração da integração."
+        },
+        "auto_volume_control_players": {
+          "name": "Volume Automático controla leitores",
+          "description": "Quando ativado, o Volume Automático ajusta automaticamente os leitores configurados. Quando desativado, é usado apenas como volume predefinido nas mensagens do hub."
+        },
+        "config": {
+          "name": "Configuração"
+        }
+      }
+    }
   }
 }

@@ -98,3 +98,15 @@ This document tracks feature requests, suggestions, and architectural improvemen
   - Add a `player_fallback` boolean option (default `true` for backward compatibility) globally in `config_flow.py` / `CONFIG_SCHEMA` / `SET_CONFIG_FIELDS` and per message in `notifier_hub.send` (root, `alexa:`, `google:`).
   - When `player_fallback: false` and an explicit `media_player` (or `player`) does not resolve to any existing entity in `AlexaManager` or `GoogleManager`, abort playback and record the error in `sensor.notifier_hub_debug` / debug logs instead of falling back to default `alexa_players` / `google_players` or all speakers.
   - When `media_player` is omitted (e.g. `alexa: true` / `google: true`), continue using configured default players normally.
+
+## 11. Bug Fix: Wrong Language in Actions UI (`services.yaml`)
+- [x] **Localize Service/Action Names and Descriptions According to User Language**:
+  - **Symptom**: On the Home Assistant Actions page (`Settings > Tools > Actions`), all `notifier_hub` actions display in Spanish even when the user's account localization language is set to English (or another language).
+  - **Root Cause**:
+    - `custom_components/notifier_hub/services.yaml` contains hardcoded Spanish `name` and `description` strings for services and fields.
+    - No `services` section exists in `custom_components/notifier_hub/translations/*.json` (`en.json`, `es.json`, `pt.json`, `pt-BR.json`), and `strings.json` is missing, so Home Assistant always falls back to the Spanish text in `services.yaml`.
+  - **Resolution**:
+    - Added a localized `services` section (`send` and `set_config` names, descriptions, and fields) to `translations/en.json`, `translations/es.json`, `translations/pt.json`, and `translations/pt-BR.json`.
+    - Converted fallback `name`/`description` strings in `services.yaml` to English so unsupported locales default to English rather than Spanish.
+  - **Issue in Github**:
+    https://github.com/rafaalbelda/notifier_hub/issues/9

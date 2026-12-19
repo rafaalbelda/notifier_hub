@@ -556,5 +556,96 @@
         }
       }
     }
+  },
+  "services": {
+    "send": {
+      "name": "Send notification",
+      "description": "Sends a text, persistent, Alexa, Google/Cast, and/or phone call notification. Compatible with part of the AppDaemon `notifier` event format.",
+      "fields": {
+        "title": {
+          "name": "Title"
+        },
+        "message": {
+          "name": "Message"
+        },
+        "message_tts": {
+          "name": "Voice message (optional)",
+          "description": "Optional alternative text used only for voice/TTS channels (Alexa, Google, phone). If omitted, `message` is automatically cleaned for speech."
+        },
+        "voice_clean": {
+          "name": "Clean text for voice",
+          "description": "Strips Markdown, URLs, emojis, and technical prefixes when sending to voice channels while preserving rich formatting in written text."
+        },
+        "greeting": {
+          "name": "Voice greeting prefix",
+          "description": "true/false to enable or disable the random/contextual voice greeting, or a custom string to force a specific greeting."
+        },
+        "greeting_pool": {
+          "name": "Greeting pool",
+          "description": "List of greetings or dictionary by time of day (morning, afternoon, evening) to pick a random greeting from."
+        },
+        "notify": {
+          "name": "Notify services",
+          "description": "List or comma-separated string of notify services. Use true/on for the default services."
+        },
+        "no_show": {
+          "name": "Hide persistent notification"
+        },
+        "priority": {
+          "name": "Priority"
+        },
+        "location": {
+          "name": "Location",
+          "description": "Required state for location-filtered channels, for example home. Leave empty to disable the location filter."
+        },
+        "alexa": {
+          "name": "Alexa",
+          "description": "true/on or dictionary with media_player (media_player.* or Alexa Devices notify.* entity), volume, type, method, voice, language, ssml, push, event_id, media_content_id..."
+        },
+        "google": {
+          "name": "Google / Cast",
+          "description": "true/on or dictionary with media_player, volume, tts_service/tts_entity, language, mode, notify_service, media_content_id..."
+        },
+        "resume": {
+          "name": "Resume previous playback",
+          "description": "If true, attempts to restore and resume previous media_player playback after TTS or play_media (overrides resume_media)."
+        },
+        "phone": {
+          "name": "Phone call"
+        },
+        "called_number": {
+          "name": "Called number"
+        },
+        "image": {
+          "name": "Image",
+          "description": "Local path or URL of an image for Telegram, Pushover, Discord, or mobile_app."
+        },
+        "actions": {
+          "name": "Actions",
+          "description": "Action buttons for notify.mobile_app_*. Each item requires action and title; also supports uri and other Companion options."
+        },
+        "confirmation": {
+          "name": "Confirmation",
+          "description": "true or a dictionary with id, random_id, action, title, timeout, tag, persistent_notification_id, and escalate/escalation. Adds a button, tracks whether the alert is confirmed or expired, cleans up notifications on confirm/expire, and can escalate."
+        }
+      }
+    },
+    "set_config": {
+      "name": "Update runtime configuration",
+      "description": "Updates allowed integration options without restarting Home Assistant (administrators only).",
+      "fields": {
+        "auto_volume": {
+          "name": "Auto Volume",
+          "description": "Enables or disables Auto Volume without opening the integration configuration."
+        },
+        "auto_volume_control_players": {
+          "name": "Auto Volume controls players",
+          "description": "When enabled, Auto Volume automatically adjusts the configured players. When disabled, it is only used as the default volume for hub messages."
+        },
+        "config": {
+          "name": "Configuration"
+        }
+      }
+    }
   }
 }
